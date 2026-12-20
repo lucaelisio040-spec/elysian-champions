@@ -1,0 +1,27 @@
+ELYSIAN CHAMPIONS — APP DA INSTALLARE SUL TELEFONO
+
+Questa cartella è l'app completa. Per installarla va messa online una volta su un sito gratuito.
+
+1) METTERLA ONLINE (5 minuti, da computer)
+   - Apri https://app.netlify.com/drop
+   - Trascina nella pagina questa cartella (oppure il file .zip così com'è).
+   - Crea l'account gratuito quando te lo chiede: senza account il sito viene cancellato dopo un'ora.
+   - Netlify ti dà un indirizzo tipo https://nome-a-caso.netlify.app (puoi cambiarlo nelle impostazioni del sito).
+
+2) INSTALLARLA SUL TELEFONO (Android, Chrome)
+   - Apri quell'indirizzo con Chrome.
+   - Tocca «Installa l'app» in basso, oppure menu ⋮ → «Installa app».
+   - Da lì in poi si apre dall'icona, a schermo intero, anche senza rete.
+
+3) PORTARE I TUOI DATI
+   - Nella versione dentro Claude: apri lo Studio (la matita in alto) → in fondo «Esporta tutto per l'app».
+     Salva il file sul telefono.
+   - Nell'app installata: apri lo Studio → «Importa tutto da un file» → scegli quel file → Importa.
+   - Passano squadre, tornei, mercati, impostazioni, testi e foto dello Studio e i brani caricati.
+
+COSE DA SAPERE
+   - I dati dell'app installata restano nel telefono: non si sincronizzano più con la versione dentro Claude.
+   - Ogni tanto fai una copia: Studio → «Salva una copia di tutto». Se cambi telefono, la reimporti così.
+   - Per un aggiornamento dell'app: trascina la nuova cartella nel tuo sito su Netlify
+     (pagina del sito → Deploys → riquadro di trascinamento). Il telefono lo scarica alla riapertura.
+   - Chi conosce l'indirizzo del sito può aprire l'app, ma vede un'app vuota: i tuoi dati sono solo nel tuo telefono.
