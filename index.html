@@ -171,6 +171,27 @@
 })();
 
 </script>
+<style>@media (prefers-color-scheme:dark){html{color-scheme:only dark}}@media (prefers-color-scheme:light){html{color-scheme:only dark}}.stu-drawer,.ecx-box,.ec-inst{zoom:calc(1 / var(--ecbz,1))}</style>
+<script>
+/* Alcuni browser del telefono (zoom o dimensione testo nelle impostazioni) ingrandiscono tutta la pagina:
+   l'app lo misura e lo compensa, così si vede come dentro Claude. */
+window.__ecBZ = () => {
+  try {
+    if (!matchMedia('(pointer: coarse)').matches) return 1;
+    const iw = window.innerWidth, sw = screen.width;
+    if (!iw || !sw || iw >= 700 || sw > 1000) return 1;
+    const r = sw / iw;
+    return r > 1.08 && r < 2.6 ? Math.round(r * 100) / 100 : 1;
+  } catch (e) { return 1; }
+};
+{ const setBZ = () => document.documentElement.style.setProperty('--ecbz', window.__ecBZ()); setBZ(); addEventListener('resize', setBZ); }
+window.__ecDiag = () => {
+  try {
+    const ua = navigator.userAgent, br = /SamsungBrowser\/([\d.]+)/.exec(ua), ch = /Chrome\/(\d+)/.exec(ua), z = window.__ecBZ();
+    return 'Schermo ' + screen.width + '×' + screen.height + ' · pagina ' + innerWidth + ' px · zoom del browser ' + Math.round(z * 100) + '%' + (z > 1 ? ' (compensato)' : '') + ' · ' + (br ? 'Samsung Internet ' + br[1].split('.')[0] : ch ? 'Chrome ' + ch[1] : 'browser');
+  } catch (e) { return ''; }
+};
+</script>
 <title>Elysian Champions</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3281,7 +3302,7 @@ function drawUI(){let h='';
    ${T.length||I.length?(confirmAll?`<div class="stu-seg"><button type="button" class="stu-btn pri" data-s="resetAll">Conferma: torna all'originale</button><button type="button" class="stu-btn" data-s="resetNo">Annulla</button></div>`:`<button type="button" class="stu-btn" data-s="resetAsk">Ripristina tutto</button>`):''}</div>
   <div class="stu-sec"><h4>Dati della lega</h4><p>Per portare qui squadre, tornei e statistiche dalla prima app: lì apri Impostazioni e scarica il backup, poi caricalo qui.</p>
    ${impObj?`<p style="color:var(--gold2)">Backup pronto: ${Object.keys(impObj.teams||{}).length} squadre, ${Object.keys(impObj.tours||{}).length} tornei. Sostituisce i dati attuali di questa pagina.</p><div class="stu-seg"><button type="button" class="stu-btn pri" data-s="impGo">Conferma importazione</button><button type="button" class="stu-btn" data-s="impNo">Annulla</button></div>`:`<label class="stu-btn stu-file" for="impFileP">Importa un backup</label>`}</div>
-  <div class="stu-sec"><h4>${window.__ecPWA?'App installata':'App da installare'}</h4>${window.__ecPWA?`<p>I dati della lega arrivano già dentro l'app. Quando ne viene pubblicata una versione più recente, l'app te lo chiede all'apertura; puoi anche controllare tu, o caricare un file esportato dalla versione in Claude.</p><div class="stu-seg"><button type="button" class="stu-btn" data-s="seedIn">Carica i dati aggiornati</button><label class="stu-btn stu-file" for="xferFile">Importa da un file</label><button type="button" class="stu-btn" data-s="xferOut">Salva una copia</button></div>`:`<p>Per passare all'app installata sul telefono: salva un file con squadre, tornei, Studio e brani, poi caricalo nell'app.</p><button type="button" class="stu-btn" data-s="xferOut">Esporta tutto per l'app</button>`}</div>
+  <div class="stu-sec"><h4>${window.__ecPWA?'App installata':'App da installare'}</h4>${window.__ecPWA?`<p>I dati della lega arrivano già dentro l'app. Quando ne viene pubblicata una versione più recente, l'app te lo chiede all'apertura; puoi anche controllare tu, o caricare un file esportato dalla versione in Claude.</p><p class="stu-f" style="opacity:.7;font-size:12px">${window.__ecDiag?window.__ecDiag():''}</p><div class="stu-seg"><button type="button" class="stu-btn" data-s="seedIn">Carica i dati aggiornati</button><label class="stu-btn stu-file" for="xferFile">Importa da un file</label><button type="button" class="stu-btn" data-s="xferOut">Salva una copia</button></div>`:`<p>Per passare all'app installata sul telefono: salva un file con squadre, tornei, Studio e brani, poi caricalo nell'app.</p><button type="button" class="stu-btn" data-s="xferOut">Esporta tutto per l'app</button>`}</div>
   <p class="stu-note">Sul telefono scorri col dito a destra o a sinistra per cambiare sezione. Scorciatoie: Ctrl+K cerca, Maiusc+E accende o spegne la modifica, scrivi «zeus» per una sorpresa.</p></aside>`}
  const foc=document.activeElement&&document.activeElement.id,ss=document.activeElement&&document.activeElement.selectionStart,sc=UIH.querySelector('.stu-drawer'),st=sc?sc.scrollTop:0;
  UIH.querySelectorAll('.stu-bar,.stu-scrim,.stu-drawer').forEach(n=>n.remove());UIH.insertAdjacentHTML('afterbegin',h);applyImgs(UIH);
@@ -3381,7 +3402,7 @@ const metal=()=>getComputedStyle(document.documentElement).getPropertyValue('--g
 /* ---------- zoom ---------- */
 const zoomKey=()=>window.innerWidth<700?'zoomM':'zoomD';
 const zoomVal=()=>Math.max(.6,Math.min(1.3,+STU.prefs[zoomKey()]||1));
-function applyZoom(v){document.documentElement.style.setProperty('--zoom',v||zoomVal())}
+function applyZoom(v){document.documentElement.style.setProperty('--zoom',(v||zoomVal())/(window.__ecBZ?window.__ecBZ():1))}
 window.addEventListener('resize',()=>applyZoom());
 
 /* ---------- suoni d'evento ---------- */
