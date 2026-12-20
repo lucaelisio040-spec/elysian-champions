@@ -3125,7 +3125,7 @@ function drawUI(){let h='';
    ${T.length||I.length?(confirmAll?`<div class="stu-seg"><button type="button" class="stu-btn pri" data-s="resetAll">Conferma: torna all'originale</button><button type="button" class="stu-btn" data-s="resetNo">Annulla</button></div>`:`<button type="button" class="stu-btn" data-s="resetAsk">Ripristina tutto</button>`):''}</div>
   <div class="stu-sec"><h4>Dati della lega</h4><p>Per portare qui squadre, tornei e statistiche dalla prima app: lì apri Impostazioni e scarica il backup, poi caricalo qui.</p>
    ${impObj?`<p style="color:var(--gold2)">Backup pronto: ${Object.keys(impObj.teams||{}).length} squadre, ${Object.keys(impObj.tours||{}).length} tornei. Sostituisce i dati attuali di questa pagina.</p><div class="stu-seg"><button type="button" class="stu-btn pri" data-s="impGo">Conferma importazione</button><button type="button" class="stu-btn" data-s="impNo">Annulla</button></div>`:`<label class="stu-btn stu-file" for="impFileP">Importa un backup</label>`}</div>
-  <div class="stu-sec"><h4>${window.__ecPWA?'App installata':'App da installare'}</h4>${window.__ecPWA?`<p>Porta qui tutto dalla versione dentro Claude: lì apri lo Studio, tocca «Esporta tutto per l'app», poi carica qui il file.</p><div class="stu-seg"><label class="stu-btn stu-file" for="xferFile">Importa tutto da un file</label><button type="button" class="stu-btn" data-s="xferOut">Salva una copia di tutto</button></div>`:`<p>Per passare all'app installata sul telefono: salva un file con squadre, tornei, Studio e brani, poi caricalo nell'app.</p><button type="button" class="stu-btn" data-s="xferOut">Esporta tutto per l'app</button>`}</div>
+  <div class="stu-sec"><h4>${window.__ecPWA?'App installata':'App da installare'}</h4>${window.__ecPWA?`<p>I dati della lega arrivano già dentro l'app. Quando ne viene pubblicata una versione più recente, l'app te lo chiede all'apertura; puoi anche controllare tu, o caricare un file esportato dalla versione in Claude.</p><div class="stu-seg"><button type="button" class="stu-btn" data-s="seedIn">Carica i dati aggiornati</button><label class="stu-btn stu-file" for="xferFile">Importa da un file</label><button type="button" class="stu-btn" data-s="xferOut">Salva una copia</button></div>`:`<p>Per passare all'app installata sul telefono: salva un file con squadre, tornei, Studio e brani, poi caricalo nell'app.</p><button type="button" class="stu-btn" data-s="xferOut">Esporta tutto per l'app</button>`}</div>
   <p class="stu-note">Sul telefono scorri col dito a destra o a sinistra per cambiare sezione. Scorciatoie: Ctrl+K cerca, Maiusc+E accende o spegne la modifica, scrivi «zeus» per una sorpresa.</p></aside>`}
  const foc=document.activeElement&&document.activeElement.id,ss=document.activeElement&&document.activeElement.selectionStart,sc=UIH.querySelector('.stu-drawer'),st=sc?sc.scrollTop:0;
  UIH.querySelectorAll('.stu-bar,.stu-scrim,.stu-drawer').forEach(n=>n.remove());UIH.insertAdjacentHTML('afterbegin',h);applyImgs(UIH);
@@ -5026,12 +5026,59 @@ window.__olympus={STU,zeus,toss,burst,cine,confetti,MUS,shows:{bighe:()=>bigheSh
     }
   }
 
+  /* dati della lega pubblicati insieme all'app (seed.json): se ce ne sono di più recenti, l'app chiede se caricarli */
+  const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v);
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+  async function seedCheck(manual) {
+    const L = window.__ecLocal; if (!PWA || !L || !L.seedFetch) return;
+    if (manual) dialog('Controllo i dati', 'Cerco i dati più recenti della lega…', [], true);
+    const o = await L.seedFetch(manual ? 15000 : 8000);
+    if (!o) { if (manual) dialog('Dati non raggiungibili', 'Serve la connessione a internet: collegati e riprova.', [{ t: 'Chiudi', pri: true }]); return; }
+    await L.ready;
+    const C = L.SEED_COLS, pick = d => { const r = {}; for (const p of Object.keys(d)) if (C.includes(p.split('/')[0])) r[p] = d[p]; return r; };
+    if (canon(pick(L.all())) === canon(pick(o.docs))) {
+      lsSet('ec-seed', o.seed);
+      if (manual) dialog('Già aggiornata', 'L\'app ha già gli ultimi dati della lega.', [{ t: 'Bene', pri: true }]);
+      return;
+    }
+    if (!manual && (lsGet('ec-seed') === o.seed || lsGet('ec-seed-skip') === o.seed)) return;
+    if (!manual && box) return;
+    const nT = Object.keys(o.docs).filter(p => p.startsWith('teams/')).length, nR = Object.keys(o.docs).filter(p => p.startsWith('tours/')).length;
+    let when = ''; try { if (o.dataAt) when = new Date(o.dataAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }); } catch (e) {}
+    dialog('Dati della lega aggiornati', `Sono pronti i dati della versione in Claude${when ? ' (aggiornati al ' + esc(when) + ')' : ''}: <span class="ecx-n">${nT} squadre e ${nR} tornei</span>. Caricarli sostituisce squadre, tornei e mercati di questa app. Brani e Studio restano come sono.`,
+      [{ t: 'Non ora', f: () => { lsSet('ec-seed-skip', o.seed); close(); } }, { t: 'Carica', pri: true, f: () => seedApply(o) }]);
+  }
+  async function seedApply(o) {
+    dialog('Carico la lega', 'Copio squadre, tornei e mercati nel telefono…', [], true);
+    try {
+      const L = window.__ecLocal, cur = L.all(), docs = L.seedMerge(o, cur);
+      prog(.5);
+      await L.replaceAll(docs);
+      lsSet('ec-seed', o.seed); lsSet('ec-seed-skip', null);
+      if (!Object.keys(cur).some(p => p.startsWith('studio/')) && Object.keys(docs).some(p => p.startsWith('studio/'))) lsSet('ec-olympus-studio', null);
+      prog(1, 'Fatto: riapro l\'app…');
+      setTimeout(() => location.reload(), 700);
+    } catch (e) {
+      console.error(e);
+      dialog('Caricamento non riuscito', esc(e && e.message || 'Riprova.'), [{ t: 'Chiudi', pri: true }]);
+    }
+  }
+  if (PWA) {
+    const later = () => setTimeout(() => seedCheck(false).catch(e => console.error(e)), 2500);
+    if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
+  }
+
   const inp = document.createElement('input');
   inp.type = 'file'; inp.id = 'xferFile'; inp.accept = 'application/json,.json'; inp.className = 'ol-vh'; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
   inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.value = ''; if (f) importFile(f); });
   document.body.appendChild(inp);
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-s="xferOut"]'); if (b) { e.preventDefault(); e.stopPropagation(); exportAll(); } }, true);
-  window.__ecXfer = { exportAll, importFile, collect };
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-s="xferOut"],[data-s="seedIn"]'); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    if (t.dataset.s === 'xferOut') exportAll(); else seedCheck(true).catch(err => console.error(err));
+  }, true);
+  window.__ecXfer = { exportAll, importFile, collect, seedCheck, seedApply };
 })();
 
 </script>
