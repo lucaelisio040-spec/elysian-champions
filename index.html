@@ -4751,6 +4751,12 @@ function olyCofPanel(tc){const N=128,c=ocv(N,N),x=c.getContext('2d');const base=
  x.strokeStyle='rgba(225,190,110,.75)';x.lineWidth=2;x.strokeRect(6,6,N-12,N-12);return c}
 function olyRosette(){const N=128,c=ocv(N,N),x=c.getContext('2d'),R=N/2;for(let k=0;k<8;k++){const a=k/8*Math.PI*2;const g=x.createLinearGradient(R,R,R+Math.cos(a)*R,R+Math.sin(a)*R);g.addColorStop(0,'#fff2c0');g.addColorStop(1,'#9a7228');x.fillStyle=g;
   x.beginPath();x.ellipse(R+Math.cos(a)*R*.46,R+Math.sin(a)*R*.46,R*.42,R*.17,a,0,7);x.fill()}x.fillStyle='#f6dc8c';x.beginPath();x.arc(R,R,R*.2,0,7);x.fill();x.fillStyle='rgba(90,60,20,.5)';x.beginPath();x.arc(R+2,R+2,R*.1,0,7);x.fill();return c}
+/* fogliame a ciuffi per le chiome: cipresso (scaglie scure e fitte) e ulivo (foglioline argentate) */
+function olyLeafTex(kind){const N=256,c=ocv(N,N),x=c.getContext('2d');let sd=kind==='olive'?17:23;const r=()=>(sd=sd*16807%2147483647)/2147483647;
+ const cols=kind==='olive'?['#4f5a3a','#6b7650','#8c967a','#3d4630','#a3ab92']:['#10230f','#1a3417','#25451e','#0b190a','#2f5426'];
+ for(let i=0;i<(kind==='olive'?900:1400);i++){const a=r()*Math.PI*2,rr=Math.pow(r(),.6)*N*.46,px=N/2+Math.cos(a)*rr,py=N/2+Math.sin(a)*rr;x.fillStyle=cols[(r()*cols.length)|0];
+  x.save();x.translate(px,py);x.rotate(r()*Math.PI*2);x.beginPath();if(kind==='olive')x.ellipse(0,0,7+r()*5,1.6+r()*1.2,0,0,7);else x.ellipse(0,0,3.5+r()*3,2+r()*1.5,0,0,7);x.fill();x.restore()}
+ return c}
 /* ===== v7 — l'Olimpo in 3D: scena, navigazione, schede ===== */
 function olyHeroes(id){const g=new Map(),a=new Map();for(const t of toursSorted())for(const m of t.matches||[]){if(!m.played)continue;const side=m.a===id?['sa','aa']:(m.b.t==='team'&&m.b.id===id?['sb','ab']:null);if(!side)continue;
   (m[side[0]]||[]).forEach(p=>p&&g.set(p,(g.get(p)||0)+1));(m[side[1]]||[]).forEach(p=>p&&a.set(p,(a.get(p)||0)+1))}
@@ -4912,7 +4918,20 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
   g.box('cap',s.x-1.1,1.74,s.z-1.7,s.x+1.1,1.86,s.z+1.7,{s:1.5});g.box('cap',s.x-1.2,1.86,s.z-1.8,s.x+1.2,2,s.z+1.8,{s:1.5})});
  bras.forEach(b=>{for(let k=0;k<3;k++){const a=k/3*Math.PI*2;g.quad('bronze',[b.x+Math.sin(a)*.45,0,b.z+Math.cos(a)*.45],[b.x+Math.sin(a)*.45+.06,0,b.z+Math.cos(a)*.45],[b.x+.03,1.45,b.z],[b.x,1.45,b.z])}g.cyl('bronze',b.x,b.z,1.4,1.75,.18,.5,{seg:16,cap:'bronze'})});
  alts.forEach((a,i)=>{const k='al'+i;mat(k,olyAltar(a.a),{spec:.3});const face=a.x<0?'px':'nx';const fm={def:'cap'};fm[face]=k;const full={};full[face]=1;g.box('cap',a.x-.95,0,a.z-1.55,a.x+.95,.22,a.z+1.55,{s:1.5});g.box(fm,a.x-.8,.22,a.z-1.4,a.x+.8,1.32,a.z+1.4,{s:1.5,full});g.box('cap',a.x-.95,1.32,a.z-1.55,a.x+.95,1.5,a.z+1.55,{s:1.5})});
- cyps.forEach((c,i)=>{const big=Math.abs(c.x)>15;olyCypGeo(g,c.x,c.z,(big?12:9.5)+((i*37)%10)/10*2.2,(big?1.25:1)+((i*13)%10)/10*.2,i+1)});
+ cyps.forEach((c,i)=>{const big=Math.abs(c.x)>15;const Hh=(big?12:9.5)+((i*37)%10)/10*2.2,Rr=(big?1.25:1)+((i*13)%10)/10*.2;olyCypGeo(g,c.x,c.z,Hh,Rr,i+1);c.h=Hh;c.rr=Rr});
+ // chiome vere: ciuffi di fogliame sul profilo dei cipressi e ulivi argentati sui prati
+ mat('leafc',olyLeafTex('cyp'),{mt:MT.fol,at:.42,ss:.6,rough:.75});mat('leafo',olyLeafTex('olive'),{mt:MT.fol,at:.42,ss:.55,rough:.7,tint:[1.05,1.05,1]});
+ {let sd=29;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const card=(k,c,n,s,occ)=>{const B=g.get(k);const up=Math.abs(n[1])>.9?[1,0,0]:[0,1,0];let a1=V3.norm(V3.cross(up,n)),a2=V3.cross(n,a1);const th=rn()*6.283,ct=Math.cos(th),st=Math.sin(th);
+   const u=V3.add(V3.mul(a1,ct*s),V3.mul(a2,st*s)),v=V3.add(V3.mul(a1,-st*s),V3.mul(a2,ct*s));const P0=V3.sub(V3.sub(c,u),v),P1=V3.sub(V3.add(c,u),v),P2=V3.add(V3.add(c,u),v),P3=V3.add(V3.sub(c,u),v);
+   for(const[p,uv]of[[P0,[0,1]],[P1,[1,1]],[P2,[1,0]],[P0,[0,1]],[P2,[1,0]],[P3,[0,0]]]){B.p.push(...p);B.n.push(...n);B.u.push(...uv);B.o.push(occ)}};
+  cyps.forEach(c=>{const rad=t2=>c.rr*Math.pow(Math.sin(Math.PI*Math.min(1,t2*1.03)),.6)*(1-.22*t2)+.03;for(let i=0;i<95;i++){const t2=.04+.92*Math.pow(rn(),.85),y=.55+t2*(c.h-.55),a=rn()*6.283,r0=rad(t2)*(.82+rn()*.3);
+   const n=V3.norm([Math.sin(a),.3-t2*.2,Math.cos(a)]);card('leafc',[c.x+Math.sin(a)*r0,y,c.z+Math.cos(a)*r0],n,.32+.3*(1-t2)+rn()*.12,.55+.45*t2)}});
+  const olv=[];for(const s of[-1,1])for(let z=TZ0+8;z<LZ-10;z+=17)olv.push({x:s*(17+rn()*6),z:z+rn()*5});for(const s of[-1,1])olv.push({x:s*(PX+2.2),z:LZ+3+rn()*2},{x:s*(PX+2.4),z:TZ1-6});
+  olv.forEach((o,i)=>{const lean=(rn()-.5)*.5,lz=(rn()-.5)*.5;let px=o.x,pz=o.z,py=0;for(let k=0;k<4;k++){const nx=px+lean*.45,nz=pz+lz*.45,ny=py+.55;const r0=.24-k*.035;g.cyl('bark',(px+nx)/2,(pz+nz)/2,py,ny,r0,r0-.03,{seg:9,occ:.7});px=nx;pz=nz;py=ny}
+   const cy=py+1.3,cx=px,cz=pz;for(let b=0;b<4;b++){const a=b*1.57+rn();g.cyl('bark',cx+Math.sin(a)*.35,cz+Math.cos(a)*.35,py-.1,py+.9,.11,.06,{seg:6,occ:.7})}
+   for(let i2=0;i2<150;i2++){const a=rn()*6.283,e=rn()*2-1,q=Math.sqrt(1-e*e);const n=V3.norm([Math.cos(a)*q,e*1.4+.2,Math.sin(a)*q]);const rr=.8+rn()*.25;
+    card('leafo',[cx+Math.cos(a)*q*2.3*rr,cy+e*1.25*rr,cz+Math.sin(a)*q*2.3*rr],n,.42+rn()*.2,.5+.5*Math.max(0,e*.5+.5))}
+   cyps.push({x:o.x,z:o.z,h:0,rr:0})});}
  // insegne del sovrano: aste di bronzo con vessillo, clipeo e alloro, all'ingresso del viale e ai piedi della scalinata
  const vex=[[-8.4,-2],[8.4,-2],[-(sx+3.4),sz0-5.4],[sx+3.4,sz0-5.4]];const ck0='clip_'+D.top;if(!mats.has(ck0))mat(ck0,olyClipeoP(D.top,512,olyFieldOf(D.top)),{rough:.4,bk:1});
  vex.forEach(([x,z])=>{g.lathe('cap',x,z,[[0,.55],[.14,.55],[.16,.47],[.3,.42],[.34,.3],[.4,.14],[.44,.1]],{seg:24,occ:.85});g.cyl('bronze',x,z,.44,7.7,.065,.052,{seg:12});
@@ -4965,7 +4984,7 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
  const giantB={x:0,y:stH+2.35,z:pz,dyn:()=>{if(mascot&&mascot.complete&&mascot.naturalWidth){if(!gm.c){const s=1024/Math.max(mascot.naturalWidth,mascot.naturalHeight);gm.c=olyGold3d(mascot,mascot.naturalWidth*s,mascot.naturalHeight*s)}const ar=gm.c.width/gm.c.height;let h=9.4;if(h*ar>12)h=12/ar;return{t:ctex(gm.c),ar,h}}
    if(!gm.cl)gm.cl=olyClipeoP(D.top,512,olyFieldOf(D.top));return{t:ctex(gm.cl),ar:1,h:6}},occ:.9,sh:1,em:.15,pick:{k:'gi'}};bb.push(giantB);
  // ---------- camera e controlli ----------
- let cam={x:0,z:-4,y:1.7,yaw:0,pitch:.06},W=1,H=1,DPR=1,alive=true,T=0,last=performance.now(),shadowDirty=true,lowQ=false,ftimes=[];
+ let cam={x:0,z:-4,y:1.7,yaw:0,pitch:.06},W=1,H=1,DPR=1,alive=true,T=0,last=performance.now(),shadowDirty=true,lowQ=false,ftimes=[],expInit=false;
  root._cam=cam;root._k={zi0,zi1,pz,sz0,sz1,sx,LZ,poolZ0,zF,hx,zc0};
  const floorY=(x,z)=>{const d=Math.max(Math.abs(x)-sx,sz0-z,z-sz1);return d<=0?stH:d<=.7?1:d<=1.4?.5:0};
  const circles=[...cols.map(c=>({x:c.x,z:c.z,r:c.ch?1.75:1.15})),...icols.map(c=>({x:c.x,z:c.z,r:.85})),...cands.map(c=>({x:c.x,z:c.z,r:.5})),...bras.map(b=>({x:b.x,z:b.z,r:.6})),...cyps.map(c=>({x:c.x,z:c.z,r:.8}))];
@@ -5041,7 +5060,7 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
  const draw=dt=>{if(!envReady)renderEnv();if(shadowDirty)renderShadow();const asp=W/H;const fy=Math.min(1.66,2*Math.atan(Math.tan(29*Math.PI/180)/asp));tanY=Math.tan(fy/2);tanX=tanY*asp;
   const e=[cam.x,cam.y,cam.z];const yw=cam.yaw+FX.shake*Math.sin(T*41)*.011,pc=cam.pitch+FX.shake*Math.sin(T*33)*.008;camF=[Math.sin(yw)*Math.cos(pc),Math.sin(pc),Math.cos(yw)*Math.cos(pc)];const V=M4.look(e,V3.add(e,camF),[0,1,0]);VP=M4.mul(M4.persp(fy,asp,.15,700),V);
   camR=V3.norm(V3.cross(camF,[0,1,0]));camU=V3.cross(camR,camF);
-  const inC=inCella();exposure+=((inC?.92:.54)-exposure)*Math.min(1,dt*1.5);const fogD=inC?.0018:.0034;
+  const inC=inCella();if(!expInit){exposure=inC?.92:.54;expInit=true}exposure+=((inC?.92:.54)-exposure)*Math.min(1,dt*1.5);const fogD=inC?.0018:.0034;
   const refY=cam.y-1.7>.75?stH:0;const Mi=new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,2*refY,0,1]);const VPm=M4.mul(VP,Mi),em=[e[0],2*refY-e[1],e[2]];
   // fiamme e pulviscolo: un solo aggiornamento per fotogramma
   const P2=[],U2=[],C2=[];const pushQ=(c,s,col)=>{const r=V3.mul(camR,s),u=V3.mul(camU,s*1.6);const v=[V3.sub(V3.sub(c,r),u),V3.sub(V3.add(c,r),u),V3.add(V3.add(c,r),u),V3.add(V3.sub(c,r),u)];for(const k of[0,1,2,0,2,3]){P2.push(...v[k]);U2.push(k===1||k===2?1:0,k===2||k===3?0:1);C2.push(...col)}};
