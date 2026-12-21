@@ -4394,7 +4394,7 @@ precision highp float;precision highp sampler2DShadow;
 in vec3 vP,vN;in vec2 vU;in float vO;
 uniform sampler2D uT,uRT,uNz,uAO,uNM;uniform sampler2DShadow uSh;uniform samplerCube uEnv;uniform mat4 uLVP;
 uniform vec3 uTint,uSun,uSunC,uSky,uGnd,uCam,uFog,uFogS,uC1,uC2;
-uniform float uRough,uMetal,uAT,uEm,uFogD,uExp,uAlpha,uHDR,uRefl,uRefY,uClipY,uTime,uLite,uSc,uEnvI,uSS,uBk;
+uniform float uRough,uMetal,uAT,uEm,uFogD,uExp,uAlpha,uHDR,uRefl,uRefY,uClipY,uTime,uLite,uSc,uEnvI,uSS,uBk,uA2C;
 uniform int uMT,uNL;uniform vec4 uLP[6];uniform vec3 uLC[6];uniform vec2 uRes;uniform vec4 uAOB,uIn,uTB;out vec4 o;
 const float PI=3.14159265;
 float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -4408,7 +4408,7 @@ float shad(vec3 N,bool lite){float nl0=max(dot(N,uSun),0.);vec4 l=uLVP*vec4(vP+N
 vec3 bump(vec3 N,float h){vec3 dx=dFdx(vP),dy=dFdy(vP);float hx=dFdx(h),hy=dFdy(h);vec3 r1=cross(dy,N),r2=cross(N,dx);float det=dot(dx,r1);
  if(abs(det)<1e-12)return N;vec3 g=sign(det)*(hx*r1+hy*r2);return normalize(abs(det)*N-g);}
 vec2 envB(float NoV,float r){vec4 c0=vec4(-1.,-.0275,-.572,.022),c1=vec4(1.,.0425,1.04,-.04);vec4 q=r*c0+c1;float a=min(q.x*q.x,exp2(-9.28*NoV))*q.x+q.y;return vec2(-1.04,1.04)*a+q.zw;}
-void main(){if(vP.y<uClipY)discard;vec4 tx=texture(uT,vU);if(tx.a<uAT)discard;
+void main(){if(vP.y<uClipY)discard;vec4 tx=texture(uT,vU);float acov=1.;if(uA2C>.5){acov=clamp((tx.a-uAT)/max(fwidth(tx.a),1e-4)+.5,0.,1.);if(acov<.02)discard;}else if(tx.a<uAT)discard;
  bool lite=uLite>.5;vec3 V=normalize(uCam-vP);vec3 N0=normalize(vN);if(dot(N0,V)<0.)N0=-N0;vec3 N=N0;vec3 w=tw(N0);
  vec3 al=pow(tx.rgb,vec3(2.2))*uTint;float ro=uRough,me=uMetal,ao=vO,hg=0.,refm=1.,ss=uSS,grime=0.;
  bool inT=abs(vP.x)<uTB.x-.03&&vP.z>uTB.y+.03&&vP.z<uTB.z-.03;float gy=inT?uTB.w:0.;float ay=vP.y-gy;bool stone=false;
@@ -4420,14 +4420,14 @@ void main(){if(vP.y<uClipY)discard;vec4 tx=texture(uT,vU);if(tx.a<uAT)discard;
  else if(uMT==2){vec2 q=abs(N0.x)>.5?vP.zy:abs(N0.z)>.5?vP.xy:vP.xz;q/=vec2(1.62,.81);float row=floor(q.y);q.x+=mod(row,2.)*.5;vec2 c=floor(q),f=fract(q);
   float hb=h1(c+row*7.13);float e=min(min(f.x,1.-f.x)*1.62,min(f.y,1.-f.y)*.81);vec4 n=trip(vP*.22+hb*9.,w),m=trip(vP*1.3,w);
   float v=pow(1.-abs(sin(dot(vP,vec3(.3,.7,.4))*1.4+n.r*6.+hb*20.)),16.)*.4;al=mix(uC1*(.88+.18*hb)*(.92+.16*m.r),uC2,v);
-  float j=smoothstep(.004,.02,e);float ch=(1.-smoothstep(.0,.06,e))*step(m.b,.3);hg=j*.004-ch*.004+m.r*.0008;
+  float fwe=max(fwidth(e),1e-4);float j=smoothstep(.012-fwe,.012+fwe,e);j=mix(j,.9,smoothstep(.015,.06,fwe));float ch=(1.-smoothstep(.0,.06,e))*step(m.b,.3)*(1.-smoothstep(.01,.04,fwe));hg=j*.004-ch*.004+m.r*.0008;
   al*=mix(.42,1.,j);al=mix(al,al*.78,ch);ao*=mix(.5,1.,j);ro=mix(.95,uRough*(.85+.3*m.r),j);stone=true;}
  else if(uMT==3){vec2 q=vP.xz/uSc;float row=floor(q.y);q.x+=mod(row,2.)*.5;vec2 c=floor(q),f=fract(q);float hb=h1(c+31.*row);
   float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y))*uSc;float an=floor(hb*4.)*1.5708+hb*.3;mat2 R=mat2(cos(an),sin(an),-sin(an),cos(an));vec2 r=R*(vP.xz*.35)+hb*17.;
   vec4 n=nz(r*.2),m=nz(vP.xz*.9+hb*5.),M=nz(vP.xz*.021+.3);
   vec4 n2=nz(r*.07+.5);float fv=n.r*.7+n2.g*.3;float v=(1.-smoothstep(0.,.022,abs(fv-.52)))*.55+(1.-smoothstep(0.,.012,abs(fv-.4)))*.35+(1.-smoothstep(0.,.06,abs(n2.r-.5)))*.12;v*=smoothstep(.3,.75,n2.b+n.b*.5);
   vec3 tone=mix(uC1,uC1*vec3(1.03,.95,.86),smoothstep(.3,.8,hb))*(.88+.16*hb);al=mix(tone*(.88+.22*m.r)*(.86+.28*M.r),uC2,clamp(v,0.,1.));
-  float j=smoothstep(.003,.012,e);float wear=(1.-smoothstep(0.,.3,e))*.3+smoothstep(.45,.85,M.g)*.45;
+  float fwe=max(fwidth(e),1e-4);float j=smoothstep(.0075-fwe,.0075+fwe,e);j=mix(j,.93,smoothstep(.012,.05,fwe));float wear=(1.-smoothstep(0.,.3,e))*.3+smoothstep(.45,.85,M.g)*.45;
   al*=mix(.45,1.,j);al=mix(al,al*vec3(.74,.69,.61),wear*.55);ro=mix(.7,uRough*(.65+.7*m.r)+wear*.3+(1.-M.r)*.08,j);refm=j*(1.-wear*.9)*(.6+.4*hb);hg=j*.003+m.r*.0004;stone=true;}
  else if(uMT==4){vec4 m=trip(vP*2.4,w),n=trip(vP*.55,w);float lu=dot(tx.rgb,vec3(.3,.59,.11));
   al=vec3(1.,.69,.27)*(.55+.55*lu)*uTint;me=1.;ro=clamp(uRough*(.7+.7*n.r)+(1.-vO)*.2,.07,1.);hg=m.r*.0004+n.r*.0003;
@@ -4442,7 +4442,7 @@ void main(){if(vP.y<uClipY)discard;vec4 tx=texture(uT,vU);if(tx.a<uAT)discard;
  else if(uMT==9){vec4 n=trip(vP*.6,w),m=trip(vP*.33+2.,w);float cr=(1.-smoothstep(.0,.03,m.a))*smoothstep(.55,.8,n.g);al*=.86+.2*n.r;
   al=mix(al,vec3(dot(al,vec3(.33)))*1.08,smoothstep(.45,.85,n.g)*.35);al*=1.-cr*.4;hg=n.r*.0006-cr*.0006;ro=.85;stone=true;}
  else if(uMT==10){vec2 cn=uC1.xy;vec2 q=vU*cn;vec2 c=floor(q),f=fract(q);float hb=h1(c);vec2 jt=(vec2(h1(c+3.1),h1(c+7.7))-.5)*.35;
-  vec3 tc=pow(texture(uT,(c+.5+jt)/cn).rgb,vec3(2.2))*uTint;float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y));float g=smoothstep(.04,.13,e+(hb-.5)*.05);
+  vec3 tc=pow(texture(uT,(c+.5+jt)/cn).rgb,vec3(2.2))*uTint;float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y));float fwq=max(fwidth(q.x),fwidth(q.y));float g=smoothstep(.085-fwq,.085+fwq,e+(hb-.5)*.05);g=mix(g,.8,smoothstep(.15,.5,fwq));
   al=mix(vec3(.36,.33,.28),tc*(.86+.28*hb),g);ro=mix(.9,.22+.35*hb,g);hg=g*.0015+hb*.0006*g;refm=g;stone=true;}
  else if(uMT==11){vec4 M=nz(vP.xz*.011),m=nz(vP.xz*.07+.21),f=nz(mat2(.8,.6,-.6,.8)*vP.xz*.37+.5),f2=nz(vP.xz*1.9);
   al=mix(vec3(.032,.058,.02),vec3(.095,.105,.038),smoothstep(.3,.75,M.r))*(.7+.55*m.r)*(.78+.3*f.g+.2*f2.r);al=mix(al,vec3(.15,.12,.06),smoothstep(.7,.92,M.g)*.5);
@@ -4450,11 +4450,12 @@ void main(){if(vP.y<uClipY)discard;vec4 tx=texture(uT,vU);if(tx.a<uAT)discard;
  else if(uMT==12){vec4 n=trip(vP*.009,w),m=trip(vP*.045,w);float st=sin(vP.y*.09+n.r*7.)*.5+.5;
   al=mix(vec3(.07,.065,.06),vec3(.2,.18,.16),st)*(.6+.7*m.r);float sn=smoothstep(.55,.8,N0.y+n.g*.4-.1)*smoothstep(60.,110.,vP.y+n.r*50.);
   al=mix(al,vec3(.82,.86,.92),sn);ro=mix(.92,.55,sn);hg=m.r*1.5+n.r*3.;}
- else if(uMT==14){vec3 T=normalize(cross(vec3(0,1,0),N0));vec3 nm=texture(uNM,vU).xyz*2.-1.;N=normalize(T*nm.x+vec3(0,1,0)*nm.y+N0*nm.z*1.2);
+ else if(uMT==14){if(uBk<.5){vec3 T=normalize(cross(vec3(0,1,0),N0));vec3 nm=texture(uNM,vU).xyz*2.-1.;N=normalize(T*nm.x+vec3(0,1,0)*nm.y+N0*nm.z*1.2);}else{vec4 m=trip(vP*3.,w);hg=m.r*.0012;}
   if(me>.5){float lu=dot(tx.rgb,vec3(.3,.59,.11));al=vec3(1.,.66,.25)*(.3+.95*lu);}}
  if(stone){grime=max(grime,(1.-smoothstep(0.,1.5,ay))*(abs(N0.y)<.6?.55:.0)+(1.-vO)*.3);grime*=(.5+.9*nz(vP.xz*.07+vP.y*.05).r);
   al=mix(al,al*vec3(.62,.56,.47),clamp(grime,0.,.75));ro=mix(ro,.9,grime*.5);refm*=1.-grime;}
- if(!lite&&hg!=0.)N=bump(N,hg);
+ float dist0=length(uCam-vP);if(!lite&&hg!=0.&&dist0<70.)N=bump(N,hg*(1.-smoothstep(25.,70.,dist0)));
+ {vec3 dn=fwidth(N);ro=sqrt(clamp(ro*ro+dot(dn,dn)*.35,0.,1.));}
  float NoV=max(dot(N,V),1e-4);vec3 F0=mix(vec3(.04),al,me);vec3 dif=al*(1.-me);
  float sh=shad(N0,lite);
  float aoM=1.;if(uAOB.z>0.){vec2 aq=(vP.xz-uAOB.xy)*uAOB.zw;if(aq.x>0.&&aq.x<1.&&aq.y>0.&&aq.y<1.&&ay<2.6){float a=texture(uAO,aq).r;aoM=mix(1.,a,(1.-smoothstep(0.,2.6,ay))*(N0.y>.5?1.:.75));}}
@@ -4481,7 +4482,7 @@ void main(){if(vP.y<uClipY)discard;vec4 tx=texture(uT,vU);if(tx.a<uAT)discard;
  c+=al*uEm;
  float fd=length(uCam-vP);vec3 vd=(vP-uCam)/max(fd,1e-3);float sa=pow(max(dot(vd,uSun),0.),6.);vec3 fc=mix(uFog,uFogS,sa);
  c=mix(c,fc,(1.-exp(-fd*uFogD))*mix(.55,1.,exp(-max(vP.y,0.)*.01)));
- c*=uExp;if(uHDR>.5){o=vec4(c,max(tx.a*uAlpha,.5));return;}
+ c*=uExp;if(uA2C>.5){o=vec4(c,acov);return;}if(uHDR>.5){o=vec4(c,max(tx.a*uAlpha,.5));return;}
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),tx.a*uAlpha);}`;
 const OLY_SVS=`#version 300 es
 layout(location=0) in vec3 aP;layout(location=2) in vec2 aU;uniform mat4 uLVP;out vec2 vU;void main(){vU=aU;gl_Position=uLVP*vec4(aP,1.);}`;
@@ -4531,17 +4532,28 @@ function olyNoise(N=256){if(OLYNZ)return OLYNZ;const d=new Uint8Array(N*N*4);
  const st=(A,ch)=>{let lo=1,hi=0;for(const v of A){if(v<lo)lo=v;if(v>hi)hi=v}for(let k=0;k<A.length;k++)d[k*4+ch]=Math.round((A[k]-lo)/(hi-lo||1)*255)};st(R,0);st(G,1);
  return OLYNZ={data:d,w:N,h:N}}
 /* mappa di rilievo per le sagome: bordo arrotondato (distanza dal contorno) + dettagli della luminanza */
-function olyImpNormal(src,o={}){const mx=o.max||512;const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;const s=Math.min(1,mx/Math.max(iw,ih));const w=Math.max(4,Math.round(iw*s)),h=Math.max(4,Math.round(ih*s));
+function olyHeightField(src,o={}){const mx=o.max||512;const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;const s=Math.min(1,mx/Math.max(iw,ih));const w=Math.max(4,Math.round(iw*s)),h=Math.max(4,Math.round(ih*s));
  const c=ocv(w,h),x=c.getContext('2d');x.drawImage(src,0,0,w,h);const im=x.getImageData(0,0,w,h),d=im.data,n=w*h;const A=new Float32Array(n),Lm=new Float32Array(n),Dt=new Float32Array(n);
  for(let i=0;i<n;i++){A[i]=d[i*4+3]/255;Lm[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)/255*A[i];Dt[i]=A[i]>.5?1e6:0}
  const I=(xx,yy)=>yy*w+xx;for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const i=I(xx,yy);if(!Dt[i])continue;let v=Dt[i];if(xx>0)v=Math.min(v,Dt[i-1]+1);if(yy>0)v=Math.min(v,Dt[i-w]+1);if(xx>0&&yy>0)v=Math.min(v,Dt[i-w-1]+1.414);if(xx<w-1&&yy>0)v=Math.min(v,Dt[i-w+1]+1.414);Dt[i]=v}
  for(let yy=h-1;yy>=0;yy--)for(let xx=w-1;xx>=0;xx--){const i=I(xx,yy);if(!Dt[i])continue;let v=Dt[i];if(xx<w-1)v=Math.min(v,Dt[i+1]+1);if(yy<h-1)v=Math.min(v,Dt[i+w]+1);if(xx<w-1&&yy<h-1)v=Math.min(v,Dt[i+w+1]+1.414);if(xx>0&&yy<h-1)v=Math.min(v,Dt[i+w-1]+1.414);Dt[i]=v}
- const Rb=Math.max(3,Math.max(w,h)*(o.bevel||.05));const Lb=Lm.slice();olyBlur2(Lb,w,h);const Hh=new Float32Array(n);
- for(let i=0;i<n;i++){const t=Math.min(1,Dt[i]/Rb);Hh[i]=Math.sqrt(t*(2-t))*.75+Lb[i]*(o.detail==null?.55:o.detail)}
- olyBlur2(Hh,w,h);const k=(o.k||2.2)*Math.max(w,h)/256;const out=x.createImageData(w,h),q=out.data;
+ const Rb=Math.max(3,Math.max(w,h)*(o.bevel||.05));const Lb=Lm.slice();olyBlur2(Lb,w,h);olyBlur2(Lb,w,h);const H=new Float32Array(n);
+ for(let i=0;i<n;i++){const t=Math.min(1,Dt[i]/Rb);H[i]=Math.sqrt(t*(2-t))*.75+Lb[i]*(o.detail==null?.55:o.detail)}for(let k=0;k<(o.smooth||1);k++)olyBlur2(H,w,h);return{w,h,H,A,c,x,d}}
+function olyImpNormal(src,o={}){const F=olyHeightField(src,o),w=F.w,h=F.h,Hh=F.H,x=F.x,d=F.d;const I=(xx,yy)=>yy*w+xx;const k=(o.k||2.2)*Math.max(w,h)/256;const out=x.createImageData(w,h),q=out.data;
  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const i=I(xx,yy);const gx=Hh[I(Math.min(w-1,xx+1),yy)]-Hh[I(Math.max(0,xx-1),yy)],gy=Hh[I(xx,Math.min(h-1,yy+1))]-Hh[I(xx,Math.max(0,yy-1))];
   let nx=-gx*k,ny=gy*k,nz=1;const l=Math.hypot(nx,ny,nz);nx/=l;ny/=l;nz/=l;q[i*4]=(nx*.5+.5)*255;q[i*4+1]=(ny*.5+.5)*255;q[i*4+2]=(nz*.5+.5)*255;q[i*4+3]=d[i*4+3]}
- x.putImageData(out,0,0);return c}
+ x.putImageData(out,0,0);return F.c}
+/* scultura in rilievo pieno ricavata dall'immagine: superficie anteriore e posteriore con spessore, normali vere */
+function olyRelief3D(src,o){const F=olyHeightField(src,{max:o.max||320,bevel:o.bevel||.09,detail:o.detail==null?.5:o.detail,smooth:o.smooth||1});const w=F.w,h=F.h;
+ const gx=o.gx||96,gy=Math.round(gx*h/w);const hM=o.hM,wM=hM*w/h,dep=o.depth||wM*.28,bk=o.back==null?.6:o.back;const up=[0,1,0],fw=V3.norm(o.fwd),R=V3.norm(V3.cross(up,fw));
+ const S=(arr,u,v)=>{const X=Math.min(w-1.001,Math.max(0,u*(w-1))),Y=Math.min(h-1.001,Math.max(0,v*(h-1)));const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0;const i=y0*w+x0;return(arr[i]*(1-fx)+arr[i+1]*fx)*(1-fy)+(arr[i+w]*(1-fx)+arr[i+w+1]*fx)*fy};
+ const P=[],Hs=[],Al=[];for(let j=0;j<=gy;j++)for(let i=0;i<=gx;i++){const u=i/gx,v=j/gy;Hs.push(S(F.H,u,v));Al.push(S(F.A,u,v))}
+ const pos=(i,j,sd)=>{const u=i/gx,v=j/gy,hh=Hs[j*(gx+1)+i]*(sd>0?1:-bk)*dep;return V3.add(o.base,V3.add(V3.mul(R,(u-.5)*wM),V3.add(V3.mul(up,(1-v)*hM),V3.mul(fw,hh))))};
+ const out={p:[],n:[],u:[],o:[]};for(const sd of[1,-1]){const G=[];for(let j=0;j<=gy;j++)for(let i=0;i<=gx;i++)G.push(pos(i,j,sd));const N=[];
+  for(let j=0;j<=gy;j++)for(let i=0;i<=gx;i++){const a=G[j*(gx+1)+Math.max(0,i-1)],b=G[j*(gx+1)+Math.min(gx,i+1)],c=G[Math.max(0,j-1)*(gx+1)+i],e=G[Math.min(gy,j+1)*(gx+1)+i];let n=V3.norm(V3.cross(V3.sub(b,a),V3.sub(c,e)));if(V3.dot(n,fw)*sd<0)n=V3.mul(n,-1);N.push(n)}
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([a,b])=>b*(gx+1)+a);if(Math.max(Al[q[0]],Al[q[1]],Al[q[2]],Al[q[3]])<.04)continue;
+   for(const k of[0,1,2,0,2,3]){const id=q[k];out.p.push(...G[id]);out.n.push(...N[id]);out.u.push((id%(gx+1))/gx,Math.floor(id/(gx+1))/gy);out.o.push(.55+.45*Math.min(1,Hs[id]*1.4))}}}
+ return out}
 function olyBlur2(a,w,h){const t=new Float32Array(a.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,n=0;for(let k=-1;k<=1;k++){const xx=x+k;if(xx>=0&&xx<w){s+=a[y*w+xx];n++}}t[y*w+x]=s/n}
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,n=0;for(let k=-1;k<=1;k++){const yy=y+k;if(yy>=0&&yy<h){s+=t[yy*w+x];n++}}a[y*w+x]=s/n}}
 const olyLin=rgb=>rgb.map(v=>Math.pow(v/255,2.2));
@@ -4603,6 +4615,14 @@ const OLY_RFS=`#version 300 es
 precision highp float;in vec2 vU;uniform sampler2D uT;uniform vec2 uSP;uniform float uI;uniform vec3 uC;out vec4 o;
 float hr(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*15731.743);}
 void main(){vec2 d=(vU-uSP)/40.*.92;vec2 p=vU-d*hr(gl_FragCoord.xy);float s=0.,w=1.;for(int i=0;i<40;i++){p-=d;vec2 q=clamp(p,0.,1.);s+=texture(uT,q).a*w;w*=.962;}o=vec4(uC*s/40.*uI,1.);}`;
+const OLY_AFS=`#version 300 es
+precision highp float;in vec2 vU;uniform sampler2D uT;uniform vec2 uPx;out vec4 o;
+float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
+void main(){vec3 nw=texture(uT,vU+vec2(-1.,-1.)*uPx).rgb,ne=texture(uT,vU+vec2(1.,-1.)*uPx).rgb,sw=texture(uT,vU+vec2(-1.,1.)*uPx).rgb,se=texture(uT,vU+vec2(1.,1.)*uPx).rgb,m=texture(uT,vU).rgb;
+ float a=lu(nw),b=lu(ne),c=lu(sw),d=lu(se),e=lu(m);float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));
+ if(hi-lo<max(.0312,hi*.125)){o=vec4(m,1.);return;}
+ vec2 dir=vec2(-((a+b)-(c+d)),((a+c)-(b+d)));float dr=max((a+b+c+d)*.03125,1./128.);float rc=1./(min(abs(dir.x),abs(dir.y))+dr);dir=clamp(dir*rc,-8.,8.)*uPx;
+ vec3 A=.5*(texture(uT,vU+dir*(1./3.-.5)).rgb+texture(uT,vU+dir*(2./3.-.5)).rgb);vec3 B=A*.5+.25*(texture(uT,vU-dir*.5).rgb+texture(uT,vU+dir*.5).rgb);float l=lu(B);o=vec4((l<lo||l>hi)?A:B,1.);}`;
 const OLY_CFS=`#version 300 es
 precision highp float;in vec2 vU;uniform sampler2D uS,uB,uR;uniform float uTime,uBl;uniform vec2 uRes;out vec4 o;
 float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -4807,18 +4827,28 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
  const MARB={c1:olyLin([236,231,221]),c2:olyLin([160,152,142])},LIME={c1:olyLin([226,217,200]),c2:olyLin([170,158,138])};const tst=st=>({c1:olyLin(st.base),c2:olyLin(st.vein)});
  const TS=tst(olyTeamStone(D.top)),TC=olyLin(olyRgb(L.c1)),TC2=olyLin(olyRgb(L.c2||L.a||'#d9ad4a'));
  mat('av',null,{mt:MT.slabs,...MARB,sc:2.3,rough:.27,refl:.3});mat('pl2',null,{mt:MT.slabs,...LIME,sc:1.7,rough:.3,refl:.3});mat('avb',null,{mt:MT.slabs,...TS,sc:.9,rough:.18,refl:.45});
- mat('grass',null,{mt:MT.grass,rough:.95});mat('grs',olyGrassTex(),{mt:MT.fol,at:.42,wind:.07,ss:.55,rough:.8,tint:[.9,1,.8]});mat('flw',olyFlowerTex(TC,TC2),{mt:MT.fol,at:.42,wind:.05,ss:.4,rough:.7});
+ mat('grass',null,{mt:MT.grass,rough:.95});mat('grs',olyGrassTex(),{mt:MT.fol,at:.42,a2c:1,wind:.07,ss:.55,rough:.8,tint:[.9,1,.8]});mat('flw',olyFlowerTex(TC,TC2),{mt:MT.fol,at:.42,a2c:1,wind:.05,ss:.4,rough:.7});
  mat('curb',null,{mt:MT.marble,...MARB,rough:.45});mat('mos',olyMosaic(L),{mt:MT.mosaic,c1:[900,105,0],rough:.4,refl:.3});mat('stp',null,{mt:MT.marble,...MARB,rough:.42});
  mat('flr2',null,{mt:MT.slabs,...MARB,sc:1.45,rough:.26,refl:.25});mat('inl',olyGoldTex(),{mt:MT.gold,rough:.3});mat('pet',olyPetalW(),{at:.5,rough:.6,tint:TC.map(v=>Math.min(1.4,v*1.6+.05))});mat('bark',olyFlat('#3e3024'),{rough:.9});
- mat('ban2',olyBanner2(L,D.top),{mt:MT.cloth,at:.4,wind:-.05});mat('vexb',olyBanner2(L,D.top),{mt:MT.cloth,at:.4,wind:-.09});
+ mat('ban2',olyBanner2(L,D.top),{mt:MT.cloth,at:.4,a2c:1,wind:-.05});mat('vexb',olyBanner2(L,D.top),{mt:MT.cloth,at:.4,a2c:1,wind:-.09});
  const nfl=olyNaosFloor(D,G,L);mat('naos',nfl[0],{rough:.22,refl:.35,bk:2});mat('colw',null,{mt:MT.marble,...MARB,rough:.36});mat('cap',null,{mt:MT.marble,...MARB,rough:.4});mat('gold',olyGoldTex(),{mt:MT.gold,rough:.26});mat('vol',olyVolute(),{rough:.45,bk:1});
- mat('archF',olyArchi(D.top,hx*2+1.8),{rough:.5,bk:1});mat('fasc',null,{mt:MT.marble,...MARB,rough:.45});mat('friz',olyFrieze(D.top,16),{rough:.55,bk:1});mat('corn',null,{mt:MT.marble,...MARB,rough:.45});mat('tile',null,{mt:MT.tile,rough:.75});mat('tymp',olyTympanum(D.top,sx*2,4.3),{rough:.6,bk:1});mat('palm',olyPalm(),{mt:MT.gold,at:.5,rough:.3});
- mat('ash',null,{mt:MT.blocks,...LIME,rough:.6});mat('wall2',olyWall2(D,G),{mt:MT.plaster});mat('fasti',olyFasti(D,G),{mt:MT.plaster});mat('coffer',olyCeilTex({Wf:4}),{rough:.7});mat('poolw',null,{mt:MT.marble,...TS,rough:.3});mat('water',olyFlat('#0b2430'),{mt:MT.water});
- mat('cofb',null,{mt:MT.marble,...MARB,rough:.5});mat('cofp',olyCofPanel(TC),{rough:.65});mat('rose',olyRosette(),{mt:MT.gold,at:.45,rough:.3});
+ mat('archF',olyArchi(D.top,hx*2+1.8),{rough:.5,bk:1});mat('fasc',null,{mt:MT.marble,...MARB,rough:.45});mat('friz',olyFrieze(D.top,16),{rough:.55,bk:1});mat('corn',null,{mt:MT.marble,...MARB,rough:.45});mat('tile',null,{mt:MT.tile,rough:.75});mat('tymp',olyTympanum(D.top,sx*2,4.3),{rough:.6,bk:1});mat('palm',olyPalm(),{mt:MT.gold,at:.5,a2c:1,rough:.3});
+ mat('ash',null,{mt:MT.blocks,...LIME,rough:.6});mat('wall2',olyWall2(D,G),{mt:MT.plaster});mat('fasti',olyFasti(D,G),{rough:.35,bk:2,refl:0});mat('rvw',null,{mt:MT.blocks,c1:olyLin([232,226,214]),c2:olyLin([168,158,146]),rough:.32});mat('rvp',null,{mt:MT.marble,c1:olyLin([236,232,228]),c2:olyLin([116,86,112]),rough:.2});mat('rvg',null,{mt:MT.marble,c1:olyLin([214,178,108]),c2:olyLin([150,106,54]),rough:.22});mat('rvt',null,{mt:MT.marble,...TS,rough:.18});mat('coffer',olyCeilTex({Wf:4}),{rough:.7});mat('poolw',null,{mt:MT.marble,...TS,rough:.3});mat('water',olyFlat('#0b2430'),{mt:MT.water});
+ mat('cofb',null,{mt:MT.marble,...MARB,rough:.5});mat('cofp',olyCofPanel(TC),{rough:.65});mat('rose',olyRosette(),{mt:MT.gold,at:.45,a2c:1,rough:.3});
  mat('ped',olyGiantPed(D),{rough:.4,bk:1});mat('bronze',olyGoldTex(),{mt:MT.bronze,rough:.42});mat('fol',olyFoliage2(),{mt:MT.fol,rough:.7,ss:.6});mat('door',olyDoorTex(),{metal:.85,rough:.38});mat('ban',olyBanner(L,D.top),{mt:MT.cloth,at:.4});
  mat('hermb',null,{mt:MT.marble,...MARB,rough:.4});mat('embl',olyEmblema(D.top,L),{mt:MT.mosaic,c1:[300,300,0],rough:.35,refl:.35,clamp:1});mat('mtn',null,{mt:MT.rock});mat('lstone',null,{mt:MT.marble,...TS,rough:.28});
  // ---------- geometria ----------
  const g=olyGeo();const occIn=.22,occPeri=.5;
+ // rivestimento: zoccolo in marmo della squadra, specchiature in pavonazzetto e giallo antico tra lesene, cornicione e fregio
+ const revet=s=>{const oc=.5,X=d=>s<0?-Xw+d:Xw-d,bx=(k,d0,d1,y0,y1,z0,z1,o2)=>g.box(k,Math.min(X(d0),X(d1)),y0,z0,Math.max(X(d0),X(d1)),y1,z1,Object.assign({s:2,occ:oc},o2||{}));
+  const Z0=zi0+.2,Z1=zi1-.2;bx('rvt',0,.16,stH,stH+.42,Z0,Z1,{occB:.3});bx('cap',0,.2,stH+.42,stH+.54,Z0,Z1);bx('cap',0,.13,stH+2.3,stH+2.52,Z0,Z1);bx('cap',0,.24,stH+2.52,stH+2.62,Z0,Z1);
+  const pil=[];for(let z=zi0+2.6;z<zi1-1.5;z+=A)pil.push(z);const ed=[Z0,...pil,Z1];
+  for(let k=0;k<ed.length-1;k++){const za=ed[k]+(k?.55:0),zb=ed[k+1]-(k<ed.length-2?.55:0);if(zb-za<.8)continue;
+   bx('rvt',0,.05,stH+.75,stH+2.12,za+.25,zb-.25);bx('cap',0,.08,stH+.66,stH+.75,za+.15,zb-.15);bx('cap',0,.08,stH+2.12,stH+2.21,za+.15,zb-.15);
+   const kk=k%2?'rvg':'rvp';bx(kk,0,.045,stH+3.1,stH+8.8,za+.35,zb-.35);bx('cap',0,.09,stH+2.98,stH+3.1,za+.22,zb-.22);bx('cap',0,.09,stH+8.8,stH+8.92,za+.22,zb-.22);
+   bx('cap',0,.09,stH+3.1,stH+8.8,za+.22,za+.35);bx('cap',0,.09,stH+3.1,stH+8.8,zb-.35,zb-.22);bx('gold',0,.06,stH+5.6,stH+5.66,za+.6,zb-.6)}
+  for(const z of pil){bx('cap',0,.26,stH+.54,stH+.86,z-.62,z+.62);bx('cap',0,.2,stH+.86,stH+9.3,z-.5,z+.5);bx('rvt',0,.215,stH+1.2,stH+9.,z-.28,z+.28);bx('cap',0,.3,stH+9.3,stH+9.62,z-.66,z+.66);bx('gold',0,.31,stH+9.38,stH+9.44,z-.6,z+.6)}
+  bx('cap',0,.16,stH+9.62,stH+9.9,Z0,Z1);bx('cap',0,.42,stH+9.9,stH+10.25,Z0,Z1,{occB:.4});bx('rvt',0,.05,stH+10.25,yT-.35,Z0,Z1);bx('gold',0,.08,stH+10.42,stH+10.5,Z0,Z1);bx('gold',0,.08,yT-.55,yT-.47,Z0,Z1);bx('cap',0,.3,yT-.35,yT,Z0,Z1)};
  // terrazza e viale
  const TZ0=-16,TZ1=sz1+16,PX=sx+7;const gq=(k,x0,x1,z0,z1,s=1)=>g.quad(k,[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1],[[x0/s,z0/s],[x1/s,z0/s],[x1/s,z1/s],[x0/s,z1/s]]);
  gq('av',-6.3,6.3,TZ0,LZ-4.5,8);for(const s of[-1,1]){gq('avb',s<0?-7.2:6.3,s<0?-6.3:7.2,TZ0,LZ-4.5,8);gq('grass',s<0?-28:7.6,s<0?-7.6:28,TZ0,LZ-4.5,8);gq('grass',s<0?-28:15,s<0?-15:28,LZ-4.5,LZ-1,8);gq('grass',s<0?-28:PX+.4,s<0?-PX-.4:28,LZ-1,TZ1,8);
@@ -4890,10 +4920,10 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
  // cella: muri esterni in blocchi, interni dipinti; porta con battenti di bronzo
  // pareti laterali: faccia interna con la texture dipinta, mappata per tutta la lunghezza
  for(const s of[-1,1]){const xi=s*Xw,xo=s*cwx;g.box('ash',Math.min(xi,xo),stH,zF,Math.max(xi,xo),yT,zBk,{s:3,skip:s<0?'px':'nx'});
-  const za=s<0?zi1:zi0,zb=s<0?zi0:zi1;g.quad('wall2',[xi,stH,za],[xi,stH,zb],[xi,yT,zb],[xi,yT,za],null,occIn)}
+  const za=s<0?zi1:zi0,zb=s<0?zi0:zi1;g.quad('rvw',[xi,stH,za],[xi,stH,zb],[xi,yT,zb],[xi,yT,za],null,.42);revet(s)}
  g.box('ash',-cwx,stH,zBk-.8,cwx,yT,zBk,{s:3,skip:'nz'});g.quad('fasti',[Xw,stH,zi1],[-Xw,stH,zi1],[-Xw,yT,zi1],[Xw,yT,zi1],[[0,1],[1,1],[1,0],[0,0]],occIn);
  g.box('ash',-cwx,stH,zF,-doorW/2,yT,zF+.8,{s:3,skip:'pz'});g.box('ash',doorW/2,stH,zF,cwx,yT,zF+.8,{s:3,skip:'pz'});g.box('ash',-doorW/2,stH+doorH,zF,doorW/2,yT,zF+.8,{s:3,skip:'pzny'});
- const fq=(x0,x1,y0,y1)=>{const u=x=>(x+Xw)/(2*Xw)*.3;g.quad('wall2',[x0,y0,zi0],[x1,y0,zi0],[x1,y1,zi0],[x0,y1,zi0],[[u(x0),1-(y0-stH)/colH],[u(x1),1-(y0-stH)/colH],[u(x1),1-(y1-stH)/colH],[u(x0),1-(y1-stH)/colH]],occIn)};fq(-Xw,-doorW/2,stH,yT);fq(doorW/2,Xw,stH,yT);fq(-doorW/2,doorW/2,stH+doorH,yT);
+ const fq=(x0,x1,y0,y1)=>{const u=x=>(x+Xw)/(2*Xw)*.3;g.quad('rvw',[x0,y0,zi0],[x1,y0,zi0],[x1,y1,zi0],[x0,y1,zi0],[[u(x0),1-(y0-stH)/colH],[u(x1),1-(y0-stH)/colH],[u(x1),1-(y1-stH)/colH],[u(x0),1-(y1-stH)/colH]],occIn)};fq(-Xw,-doorW/2,stH,yT);fq(doorW/2,Xw,stH,yT);fq(-doorW/2,doorW/2,stH+doorH,yT);
  g.box('gold',-doorW/2-.5,stH,zF-.12,-doorW/2,stH+doorH+.5,zF,{s:1});g.box('gold',doorW/2,stH,zF-.12,doorW/2+.5,stH+doorH+.5,zF,{s:1});g.box('gold',-doorW/2-.5,stH+doorH,zF-.12,doorW/2+.5,stH+doorH+.5,zF,{s:1});
  for(const s of[-1,1]){const th=1.2,hw=doorW/2;const p0=[s*hw,stH,zF+.8],p1=[s*hw-s*Math.cos(th)*hw,stH,zF+.8+Math.sin(th)*hw];
   g.quad('door',p0,p1,[p1[0],stH+doorH,p1[2]],[p0[0],stH+doorH,p0[2]],[[0,1],[1,1],[1,0],[0,0]],.6)}
@@ -4920,7 +4950,7 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
  alts.forEach((a,i)=>{const k='al'+i;mat(k,olyAltar(a.a),{spec:.3});const face=a.x<0?'px':'nx';const fm={def:'cap'};fm[face]=k;const full={};full[face]=1;g.box('cap',a.x-.95,0,a.z-1.55,a.x+.95,.22,a.z+1.55,{s:1.5});g.box(fm,a.x-.8,.22,a.z-1.4,a.x+.8,1.32,a.z+1.4,{s:1.5,full});g.box('cap',a.x-.95,1.32,a.z-1.55,a.x+.95,1.5,a.z+1.55,{s:1.5})});
  cyps.forEach((c,i)=>{const big=Math.abs(c.x)>15;const Hh=(big?12:9.5)+((i*37)%10)/10*2.2,Rr=(big?1.25:1)+((i*13)%10)/10*.2;olyCypGeo(g,c.x,c.z,Hh,Rr,i+1);c.h=Hh;c.rr=Rr});
  // chiome vere: ciuffi di fogliame sul profilo dei cipressi e ulivi argentati sui prati
- mat('leafc',olyLeafTex('cyp'),{mt:MT.fol,at:.42,ss:.6,rough:.75});mat('leafo',olyLeafTex('olive'),{mt:MT.fol,at:.42,ss:.55,rough:.7,tint:[1.05,1.05,1]});
+ mat('leafc',olyLeafTex('cyp'),{mt:MT.fol,at:.42,a2c:1,ss:.6,rough:.75});mat('leafo',olyLeafTex('olive'),{mt:MT.fol,at:.42,a2c:1,ss:.55,rough:.7,tint:[1.05,1.05,1]});
  {let sd=29;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const card=(k,c,n,s,occ)=>{const B=g.get(k);const up=Math.abs(n[1])>.9?[1,0,0]:[0,1,0];let a1=V3.norm(V3.cross(up,n)),a2=V3.cross(n,a1);const th=rn()*6.283,ct=Math.cos(th),st=Math.sin(th);
    const u=V3.add(V3.mul(a1,ct*s),V3.mul(a2,st*s)),v=V3.add(V3.mul(a1,-st*s),V3.mul(a2,ct*s));const P0=V3.sub(V3.sub(c,u),v),P1=V3.sub(V3.add(c,u),v),P2=V3.add(V3.add(c,u),v),P3=V3.add(V3.sub(c,u),v);
    for(const[p,uv]of[[P0,[0,1]],[P1,[1,1]],[P2,[1,0]],[P0,[0,1]],[P2,[1,0]],[P3,[0,0]]]){B.p.push(...p);B.n.push(...n);B.u.push(...uv);B.o.push(occ)}};
@@ -4933,12 +4963,19 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
     card('leafo',[cx+Math.cos(a)*q*2.3*rr,cy+e*1.25*rr,cz+Math.sin(a)*q*2.3*rr],n,.42+rn()*.2,.5+.5*Math.max(0,e*.5+.5))}
    cyps.push({x:o.x,z:o.z,h:0,rr:0})});}
  // insegne del sovrano: aste di bronzo con vessillo, clipeo e alloro, all'ingresso del viale e ai piedi della scalinata
- const vex=[[-8.4,-2],[8.4,-2],[-(sx+3.4),sz0-5.4],[sx+3.4,sz0-5.4]];const ck0='clip_'+D.top;if(!mats.has(ck0))mat(ck0,olyClipeoP(D.top,512,olyFieldOf(D.top)),{rough:.4,bk:1});
+ const vex=[[-8.4,-2],[8.4,-2],[-(sx+3.4),sz0-5.4],[sx+3.4,sz0-5.4]];for(let z=14;z<LZ-12;z+=18)vex.push([-8.6,z],[8.6,z]);const ck0='clip_'+D.top;if(!mats.has(ck0))mat(ck0,olyClipeoP(D.top,512,olyFieldOf(D.top)),{rough:.4,bk:1});
  vex.forEach(([x,z])=>{g.lathe('cap',x,z,[[0,.55],[.14,.55],[.16,.47],[.3,.42],[.34,.3],[.4,.14],[.44,.1]],{seg:24,occ:.85});g.cyl('bronze',x,z,.44,7.7,.065,.052,{seg:12});
   g.box('bronze',x-.98,6.52,z-.04,x+.98,6.62,z+.04,{s:1});for(const e2 of[-1,1])g.lathe('gold',x+e2*.98,z,[[6.48,0],[6.5,.06],[6.6,.07],[6.68,.04],[6.72,0]],{seg:10});
   for(const s2 of[-1,1])g.disk(ck0,[x,7.18,z+s2*.035],[0,0,s2],.44);g.cyl('gold',x,z,6.72,6.76,.12,.12,{seg:12});g.lathe('gold',x,z,[[7.62,0],[7.66,.08],[7.78,.07],[7.98,.02],[8.05,0]],{seg:14});
   const bw=1.75,bh=2.6,y1=6.52,y0=y1-bh,NS=7;for(let k=0;k<NS;k++){const xa=x-bw/2+k/NS*bw,xb=x-bw/2+(k+1)/NS*bw,za=z+Math.sin(k/NS*Math.PI*2)*.05,zb=z+Math.sin((k+1)/NS*Math.PI*2)*.05;
    g.quad('vexb',[xb,y0,zb],[xa,y0,za],[xa,y1,za],[xb,y1,zb],[[(k+1)/NS,1],[k/NS,1],[k/NS,0],[(k+1)/NS,0]],.92)}});
+ // guardiani del sovrano: sculture della mascotte in bronzo dorato su alti piedistalli, all'inizio del viale e ai piedi della scalinata
+ const MASC=B.m?`img/m/${B.m}.webp`:null;const rels=[];
+ const guards=MASC?[{x:-6.8,z:2.4,fw:[.55,0,-.83],h:3},{x:6.8,z:2.4,fw:[-.55,0,-.83],h:3},{x:-7.8,z:sz0-4.8,fw:[.42,0,-.9],h:3.7},{x:7.8,z:sz0-4.8,fw:[-.42,0,-.9],h:3.7}]:[];
+ guards.forEach((q,i)=>{const x=q.x,z=q.z,ph=q.h>3.3?2.7:2.25;g.box('cap',x-1.1,0,z-1.1,x+1.1,.26,z+1.1,{s:1,occB:.5});g.box('cap',x-.98,.26,z-.98,x+.98,.42,z+.98,{s:1});g.box('lstone',x-.84,.42,z-.84,x+.84,ph-.34,z+.84,{s:1});
+  g.box('cap',x-.96,ph-.34,z-.96,x+.96,ph-.14,z+.96,{s:1});g.box('gold',x-.92,ph-.14,z-.92,x+.92,ph-.08,z+.92,{s:1});g.box('cap',x-.9,ph-.08,z-.9,x+.9,ph,z+.9,{s:1});
+  rels.push({key:'relg'+i,url:MASC,base:[x,ph-.02,z],fwd:q.fw,hM:q.h,metal:1,gx:62,detail:.16,bevel:.16,smooth:3,back:.85});q.ph=ph});
+ sts.forEach(s=>{if(s.empty)return;const u=olyStatue(s.m.pid);if(u)rels.push({key:'rels'+s.i,url:u,base:[s.x,2,s.z],fwd:[-Math.sign(s.x)*.62,0,-1],hM:5.4,metal:0,gx:50,st:s})});
  // prati: ciuffi d'erba e aiuole fiorite nei colori del sovrano
  {let sd=11;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};const tuft=(k,x,z,w,h,occ)=>{const a=rn()*3.14;const u0=Math.floor(rn()*4)/4;for(let q=0;q<2;q++){const an=a+q*1.5708,dx=Math.cos(an)*w/2,dz=Math.sin(an)*w/2;
    g.quad(k,[x-dx,0,z-dz],[x+dx,0,z+dz],[x+dx,h,z+dz],[x-dx,h,z-dz],[[u0,1],[u0+.25,1],[u0+.25,0],[u0,0]],occ)}};
@@ -4975,22 +5012,26 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
  const flameTex=ctex(olyFlameTex()),hermC=new Map(),gm={c:null};let giantKey='';
  // ---------- sagome (statue, trofei, colosso, erme, pannelli lontani) ----------
  const bb=[];// {x,y,z,w,h,src:()=>tex,unlit,occ,shadow,flip,pick}
- sts.forEach(s=>{if(s.empty)bb.push({x:s.x,y:2,z:s.z,w:2.9,h:4.6,src:()=>ctex(veilC),occ:1,sh:1,pick:{k:'st',i:s.i}});else bb.push({x:s.x,y:2,z:s.z,dyn:()=>{const u=olyStatue(s.m.pid);if(u){const t=itex(u);if(t){const im=imgT.get(u).im;return{t,ar:im.naturalWidth/im.naturalHeight,h:5.4}}}let c=hermC.get(s.m.pid);if(!c||(!c._ok&&T-c._t>3)){const old=c;c=olyHerm(s.m.pid);c._t=T;const fm=IMG&&IMG.faces&&IMG.faces.map[s.m.pid];c._ok=!fm||getImg(IMG.faces.sheets[fm[0]]).complete;if(old){const ot=cvT.get(old);if(ot)gl.deleteTexture(ot);cvT.delete(old)}hermC.set(s.m.pid,c)}return{t:ctex(c),ar:c.width/c.height,h:4.6}},occ:1,sh:1,pick:{k:'st',i:s.i}})});
+ sts.forEach(s=>{if(s.empty)bb.push({x:s.x,y:2,z:s.z,w:2.9,h:4.6,src:()=>ctex(veilC),occ:1,sh:1,pick:{k:'st',i:s.i}});else bb.push({x:s.x,y:2,z:s.z,dyn:()=>{if(s._rel)return null;const u=olyStatue(s.m.pid);if(u){const t=itex(u);if(t){const im=imgT.get(u).im;return{t,ar:im.naturalWidth/im.naturalHeight,h:5.4}}}let c=hermC.get(s.m.pid);if(!c||(!c._ok&&T-c._t>3)){const old=c;c=olyHerm(s.m.pid);c._t=T;const fm=IMG&&IMG.faces&&IMG.faces.map[s.m.pid];c._ok=!fm||getImg(IMG.faces.sheets[fm[0]]).complete;if(old){const ot=cvT.get(old);if(ot)gl.deleteTexture(ot);cvT.delete(old)}hermC.set(s.m.pid,c)}return{t:ctex(c),ar:c.width/c.height,h:4.6}},occ:1,sh:1,pick:{k:'st',i:s.i}})});
  const veilC=olyVeil();
  alts.forEach((a,i)=>bb.push({x:a.x,y:1.5,z:a.z,dyn:()=>{const t=itex(a.a.img);if(!t)return null;const im=imgT.get(a.a.img).im;return{t,ar:im.naturalWidth/im.naturalHeight,h:2}},occ:1,sh:1,pick:{k:'al',i}}));
  tros.forEach(o=>bb.push({x:o.x,y:stH+1.25,z:o.z,dyn:()=>{const t=itex(o.img);if(!t)return null;const im=imgT.get(o.img).im;return{t,ar:im.naturalWidth/im.naturalHeight,h:1.5}},occ:.6,sh:0,pick:{k:'tr',i:o.i}}));
  heroes.forEach(h=>bb.push({x:h.x,y:stH+1.1,z:h.z,dyn:()=>{let c=hermC.get('h'+h.pid);if(!c){c=olyHerm(h.pid);hermC.set('h'+h.pid,c)}return{t:ctex(c),ar:c.width/c.height,h:3.2}},occ:.55,sh:0,pick:{k:'he',i:h.i}}));
  const mascot=B.m?getImg(`img/m/${B.m}.webp`):null;
+ const flyers=MASC?[0,1,2].map(i=>({x:0,y:60,z:0,fly:{r:75+i*38,cz:(TZ0+TZ1)/2+15,ph:i*2.1,sp:(.045+i*.011)*(i%2?-1:1),alt:46+i*15},dyn:()=>{const t2=itex(MASC);if(!t2)return null;const im=imgT.get(MASC).im;return{t:t2,ar:im.naturalWidth/im.naturalHeight,h:7.5}},occ:1,sh:0})):[];flyers.forEach(f=>bb.push(f));
+ const relDone=new Set();const relTick=()=>{for(const r of rels){if(relDone.has(r.key))continue;const im=getImg(r.url);if(!im.complete||!im.naturalWidth)continue;relDone.add(r.key);
+  try{const o=olyRelief3D(im,{hM:r.hM,base:r.base,fwd:r.fwd,gx:r.gx,max:360,detail:r.detail,bevel:r.bevel,smooth:r.smooth,back:r.back});mat(r.key,im,{mt:MT.imp,bk:1,metal:r.metal,rough:r.metal?.32:.5,at:.42,a2c:1,clamp:1});
+   for(const b of olyUpload(gl,new Map([[r.key,o]])))batches.push(b);root._nv+=o.p.length/3;if(r.st)r.st._rel=1;shadowDirty=true}catch(e){console.error(e)}}};
  const giantB={x:0,y:stH+2.35,z:pz,dyn:()=>{if(mascot&&mascot.complete&&mascot.naturalWidth){if(!gm.c){const s=1024/Math.max(mascot.naturalWidth,mascot.naturalHeight);gm.c=olyGold3d(mascot,mascot.naturalWidth*s,mascot.naturalHeight*s)}const ar=gm.c.width/gm.c.height;let h=9.4;if(h*ar>12)h=12/ar;return{t:ctex(gm.c),ar,h}}
    if(!gm.cl)gm.cl=olyClipeoP(D.top,512,olyFieldOf(D.top));return{t:ctex(gm.cl),ar:1,h:6}},occ:.9,sh:1,em:.15,pick:{k:'gi'}};bb.push(giantB);
  // ---------- camera e controlli ----------
- let cam={x:0,z:-4,y:1.7,yaw:0,pitch:.06},W=1,H=1,DPR=1,alive=true,T=0,last=performance.now(),shadowDirty=true,lowQ=false,ftimes=[],expInit=false;
+ let cam={x:0,z:-11,y:1.7,yaw:0,pitch:.05},W=1,H=1,DPR=1,alive=true,T=0,last=performance.now(),shadowDirty=true,lowQ=false,ftimes=[],expInit=false;
  root._cam=cam;root._k={zi0,zi1,pz,sz0,sz1,sx,LZ,poolZ0,zF,hx,zc0};
  const floorY=(x,z)=>{const d=Math.max(Math.abs(x)-sx,sz0-z,z-sz1);return d<=0?stH:d<=.7?1:d<=1.4?.5:0};
  const circles=[...cols.map(c=>({x:c.x,z:c.z,r:c.ch?1.75:1.15})),...icols.map(c=>({x:c.x,z:c.z,r:.85})),...cands.map(c=>({x:c.x,z:c.z,r:.5})),...bras.map(b=>({x:b.x,z:b.z,r:.6})),...cyps.map(c=>({x:c.x,z:c.z,r:.8}))];
  const boxes=[...sts.map(s=>[s.x-1.35,s.z-1.95,s.x+1.35,s.z+1.95]),...alts.map(a=>[a.x-1.15,a.z-1.75,a.x+1.15,a.z+1.75]),...tros.map(o=>[o.x-.95,o.z-.95,o.x+.95,o.z+.95]),...heroes.map(h=>[h.x-.9,h.z-.95,h.x+.9,h.z+.95]),
   [-4.35,pz-1.75,4.35,pz+1.75],[steX-1.6,steZ-.65,steX+1.6,steZ+.65],[-3.35,poolZ0-.35,3.35,poolZ1+2.6],[-cwx-.35,zF-.35,-doorW/2+.1,zF+1.15],[doorW/2-.1,zF-.35,cwx+.35,zF+1.15],[-cwx-.35,zBk-1.15,cwx+.35,zBk+.35],[-cwx-.35,zF-.35,-Xw+.35,zBk+.35],[Xw-.35,zF-.35,cwx+.35,zBk+.35]];
- circles.push(...vex.map(v=>({x:v[0],z:v[1],r:.6})));
+ circles.push(...vex.map(v=>({x:v[0],z:v[1],r:.6})));for(const q of guards)boxes.push([q.x-1.15,q.z-1.15,q.x+1.15,q.z+1.15]);
  const aoB={x0:-30,z0:TZ0-2,x1:30,z1:TZ1+2};const aoT=olyTexGL(gl,(()=>{const W2=512,H2=1024,c=ocv(W2,H2),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W2,H2);
   const kx=W2/(aoB.x1-aoB.x0),kz=H2/(aoB.z1-aoB.z0),X=v=>(v-aoB.x0)*kx,Z=v=>(v-aoB.z0)*kz;const pass=(bl,al,grow)=>{try{x.filter=`blur(${Math.max(1,bl*kx).toFixed(1)}px)`}catch(e){}x.fillStyle=`rgba(0,0,0,${al})`;
    for(const q of circles){x.beginPath();x.ellipse(X(q.x),Z(q.z),(q.r+grow)*kx,(q.r+grow)*kz,0,0,7);x.fill()}for(const b of boxes){if(b[2]-b[0]>30)continue;x.fillRect(X(b[0]-grow),Z(b[1]-grow),(b[2]-b[0]+2*grow)*kx,(b[3]-b[1]+2*grow)*kz)}
@@ -5037,10 +5078,11 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
   const gs=buildBB(bb.filter(b=>b.sh),true,null);gl.bindVertexArray(dyn);gl.uniform1f(PS.U.uAT,.5);for(const q of gs){gl.bindTexture(gl.TEXTURE_2D,q.t);gl.drawArrays(gl.TRIANGLES,q.start,q.n)}gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);shadowDirty=false};
  // ---------- bersagli di rendering: scena HDR con MSAA, riflesso del pavimento, bagliore e raggi ----------
  const hdrOK=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'));gl.getExtension('OES_texture_half_float_linear');
- let PQ=null;if(hdrOK){try{PQ={b:olyProg(gl,OLY_QVS,OLY_BFS),u:olyProg(gl,OLY_QVS,OLY_UFS),r:olyProg(gl,OLY_QVS,OLY_RFS),c:olyProg(gl,OLY_QVS,OLY_CFS)}}catch(e){console.error(e)}}
+ let PQ=null;if(hdrOK){try{PQ={b:olyProg(gl,OLY_QVS,OLY_BFS),u:olyProg(gl,OLY_QVS,OLY_UFS),r:olyProg(gl,OLY_QVS,OLY_RFS),c:olyProg(gl,OLY_QVS,OLY_CFS),f:olyProg(gl,OLY_QVS,OLY_AFS)}}catch(e){console.error(e)}}
  const RT={};let post=false;
  const mkTex=(w,h)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);
   for(const[p,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,p,v);return t};
+ const mkTex8=(w,h)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const[p,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,p,v);return t};
  const mkFB=(t,w,h,depth)=>{const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);let rb=null;
   if(depth){rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH24_STENCIL8,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,rb)}
   const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{t,f,rb,w,h,ok}};
@@ -5051,13 +5093,13 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
    gl.bindRenderbuffer(gl.RENDERBUFFER,d);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,ms,gl.DEPTH24_STENCIL8,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,d);
    RT.m={f,c,rb:d,w,h,ok:gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE};gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(!RT.m.ok){gl.deleteFramebuffer(f);gl.deleteRenderbuffer(c);gl.deleteRenderbuffer(d);delete RT.m}}
   RT.s=mkFB(mkTex(w,h),w,h,!RT.m);const rd=lowQ?3:2,rw=Math.max(64,w/rd|0),rh=Math.max(64,h/rd|0);RT.r=mkFB(mkTex(rw,rh),rw,rh,true);
-  const bw=Math.max(32,w/4|0),bh=Math.max(32,h/4|0);for(const k of['a','b','y'])RT[k]=mkFB(mkTex(bw,bh),bw,bh,false);
-  post=['s','r','a','b','y'].every(k=>RT[k].ok);if(!post)freeRT()}catch(e){console.error(e);freeRT();post=false}};
- const resize=()=>{const r=root.getBoundingClientRect();W=Math.max(200,r.width);H=Math.max(300,r.height);DPR=lowQ?1:Math.min(1.5,devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);setupRT();root.classList.toggle('hdr',post)};
+  const bw=Math.max(32,w/4|0),bh=Math.max(32,h/4|0);for(const k of['a','b','y'])RT[k]=mkFB(mkTex(bw,bh),bw,bh,false);RT.l=mkFB(mkTex8(w,h),w,h,false);
+  post=['s','r','a','b','y','l'].every(k=>RT[k].ok);if(!post)freeRT()}catch(e){console.error(e);freeRT();post=false}};
+ const resize=()=>{const r=root.getBoundingClientRect();W=Math.max(200,r.width);H=Math.max(300,r.height);DPR=Math.min(lowQ?1.35:1.75,devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);setupRT();root.classList.toggle('hdr',post)};
  const FX={dim:0,shake:0,flare:0,parts:[],lift:0,beam:0,bz:(sz0+sz1)/2,embers:0};const beamTex=ctex((()=>{const c=ocv(64,256),x=c.getContext('2d');for(let i=0;i<64;i++){const a=Math.pow(Math.sin(i/63*Math.PI),2.2);const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.25,`rgba(255,255,255,${a*.55})`);g.addColorStop(1,`rgba(255,255,255,${a})`);x.fillStyle=g;x.fillRect(i,0,1,256)}return c})());
  let VP=null,camF=[0,0,1],camR=[1,0,0],camU=[0,1,0],tanX=1,tanY=1;
  const quadPass=(prog,tgt,setU)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,tgt?tgt.f:null);gl.viewport(0,0,tgt?tgt.w:cv.width,tgt?tgt.h:cv.height);gl.useProgram(prog.p);setU(prog.U);gl.bindVertexArray(sky);gl.drawArrays(gl.TRIANGLES,0,3)};
- const draw=dt=>{if(!envReady)renderEnv();if(shadowDirty)renderShadow();const asp=W/H;const fy=Math.min(1.66,2*Math.atan(Math.tan(29*Math.PI/180)/asp));tanY=Math.tan(fy/2);tanX=tanY*asp;
+ const draw=dt=>{if(!envReady)renderEnv();relTick();for(const f of flyers){const a=T*f.fly.sp+f.fly.ph;f.x=Math.cos(a)*f.fly.r;f.z=f.fly.cz+Math.sin(a)*f.fly.r*.8;f.y=f.fly.alt+Math.sin(T*.6+f.fly.ph)*3}if(shadowDirty)renderShadow();const asp=W/H;const fy=Math.min(1.66,2*Math.atan(Math.tan(29*Math.PI/180)/asp));tanY=Math.tan(fy/2);tanX=tanY*asp;
   const e=[cam.x,cam.y,cam.z];const yw=cam.yaw+FX.shake*Math.sin(T*41)*.011,pc=cam.pitch+FX.shake*Math.sin(T*33)*.008;camF=[Math.sin(yw)*Math.cos(pc),Math.sin(pc),Math.cos(yw)*Math.cos(pc)];const V=M4.look(e,V3.add(e,camF),[0,1,0]);VP=M4.mul(M4.persp(fy,asp,.15,700),V);
   camR=V3.norm(V3.cross(camF,[0,1,0]));camU=V3.cross(camR,camF);
   const inC=inCella();if(!expInit){exposure=inC?.92:.54;expInit=true}exposure+=((inC?.92:.54)-exposure)*Math.min(1,dt*1.5);const fogD=inC?.0018:.0034;
@@ -5073,8 +5115,8 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
   gl.bindBuffer(gl.ARRAY_BUFFER,ppP);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(P2),gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,ppU);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(U2),gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,dbC);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(C2),gl.DYNAMIC_DRAW);const nPart=P2.length/3;
   const gs=buildBB(bb,false,e);const U=P.U;
   const setM=(m,rf)=>{gl.uniform1i(U.uMT,m.mt||0);gl.uniform3fv(U.uTint,m.tint||[1,1,1]);gl.uniform1f(U.uRough,m.rough==null?.6:m.rough);gl.uniform1f(U.uMetal,m.metal||0);gl.uniform1f(U.uAT,m.at||0);gl.uniform1f(U.uEm,m.em||0);gl.uniform1f(U.uRefl,rf?(m.refl||0):0);
-   gl.uniform3fv(U.uC1,m.c1||[1,1,1]);gl.uniform3fv(U.uC2,m.c2||[.5,.5,.5]);gl.uniform1f(U.uSc,m.sc||1);gl.uniform1f(U.uSS,m.ss||0);gl.uniform1f(U.uBk,m.bk||0);gl.uniform1f(U.uWind,still?0:(m.wind||0))};
-  const scene=(VPx,eye,mir,clipY,ex,refl,tw,th)=>{gl.clearColor(.9,.8,.65,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
+   gl.uniform3fv(U.uC1,m.c1||[1,1,1]);gl.uniform3fv(U.uC2,m.c2||[.5,.5,.5]);gl.uniform1f(U.uSc,m.sc||1);gl.uniform1f(U.uSS,m.ss||0);gl.uniform1f(U.uBk,m.bk||0);gl.uniform1f(U.uWind,still?0:(m.wind||0));const ac=!!(m.a2c&&a2cOn);gl.uniform1f(U.uA2C,ac?1:0);if(ac)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)};let a2cOn=false;
+  const scene=(VPx,eye,mir,clipY,ex,refl,tw,th)=>{a2cOn=!!(RT.m&&post&&mir>0&&refl);gl.clearColor(.9,.8,.65,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
    gl.disable(gl.DEPTH_TEST);gl.useProgram(PK.p);gl.uniform3fv(PK.U.uF,camF);gl.uniform3fv(PK.U.uR,camR);gl.uniform3fv(PK.U.uU,camU);gl.uniform2f(PK.U.uTan,tanX,tanY);gl.uniform3fv(PK.U.uSun,SUN);gl.uniform3fv(PK.U.uSunC,SUNC);gl.uniform1f(PK.U.uTime,T);
    gl.uniform1f(PK.U.uEnc,0);gl.uniform1f(PK.U.uExp,post?ex*.92:.95);gl.uniform1f(PK.U.uMir,mir);gl.uniform1f(PK.U.uHDR,post?1:0);gl.bindVertexArray(sky);gl.drawArrays(gl.TRIANGLES,0,3);
    gl.enable(gl.DEPTH_TEST);gl.useProgram(P.p);gl.uniformMatrix4fv(U.uVP,false,VPx);gl.uniformMatrix4fv(U.uLVP,false,LVP);gl.uniform3fv(U.uSun,SUN);gl.uniform3fv(U.uSunC,SUNC);gl.uniform3fv(U.uSky,SKY);gl.uniform3fv(U.uGnd,GND);gl.uniform3fv(U.uCam,eye);gl.uniform3fv(U.uFog,FOG);
@@ -5083,7 +5125,7 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
    gl.uniform3fv(U.uFogS,FOGS);gl.uniform1f(U.uTime,T);gl.uniform1f(U.uLite,(mir<0||lowQ)?1:0);gl.uniform1f(U.uEnvI,5);gl.uniform4f(U.uAOB,aoB.x0,aoB.z0,1/(aoB.x1-aoB.x0),1/(aoB.z1-aoB.z0));gl.uniform4f(U.uIn,Xw+.05,zi0-.05,zi1+.05,yT);gl.uniform4f(U.uTB,sx,sz0,sz1,stH);
    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,nzT);gl.uniform1i(U.uNz,3);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,aoT);gl.uniform1i(U.uAO,4);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,flatN);gl.uniform1i(U.uNM,5);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_CUBE_MAP,envT);gl.uniform1i(U.uEnv,6);
    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,refl&&post?RT.r.t:null);gl.uniform1i(U.uRT,2);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shT);gl.uniform1i(U.uSh,1);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(U.uT,0);gl.uniform1f(U.uAlpha,1);
-   for(const b of batches){if(b.k==='water')continue;if(mir<0&&(b.k==='coffer'||b.k==='pet'||b.k==='grs'||b.k==='flw'||b.k==='rose'))continue;const m=mats.get(b.k);setM(m,refl&&post);gl.bindTexture(gl.TEXTURE_2D,glt(b.k));gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.n)}
+   for(const b of batches){if(b.k==='water')continue;if(mir<0&&(b.k==='coffer'||b.k==='pet'||b.k==='grs'||b.k==='flw'||b.k==='rose'||b.k==='leafc'||b.k==='leafo'||(lowQ&&b.k.startsWith('rel'))))continue;const m=mats.get(b.k);setM(m,refl&&post);gl.bindTexture(gl.TEXTURE_2D,glt(b.k));gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.n)}
    gl.bindVertexArray(dyn);for(const q of gs){const gld=q.b===giantB&&!!gm.c&&q.t===cvT.get(gm.c);setM({mt:MT.imp,at:.45,rough:gld?.3:.55,metal:gld?1:0},false);gl.uniform1f(U.uEm,q.b.em||0);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,nmFor(q.t));gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,q.t);gl.drawArrays(gl.TRIANGLES,q.start,q.n)}
    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,flatN);gl.activeTexture(gl.TEXTURE0);
    if(mir>0){// vasca: acqua (scrive lo stencil) e riflesso del colosso solo dentro la vasca
@@ -5100,7 +5142,7 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
    if(FX.beam>.01){const bw=7,bh=95,r=V3.mul(camR,bw/2),c0=[0,0,FX.bz],q=[V3.sub(c0,r),V3.add(c0,r),V3.add(V3.add(c0,r),[0,bh,0]),V3.add(V3.sub(c0,r),[0,bh,0])],A=[],Uv=[],Cc=[];for(const k of[0,1,2,0,2,3]){A.push(...q[k]);Uv.push(k===1||k===2?1:0,k===2||k===3?0:1);Cc.push(1.2,.95,.6,.55*FX.beam)}
     gl.bindBuffer(gl.ARRAY_BUFFER,ppP);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(A),gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,ppU);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(Uv),gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,dbC);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(Cc),gl.DYNAMIC_DRAW);gl.bindTexture(gl.TEXTURE_2D,beamTex);gl.drawArrays(gl.TRIANGLES,0,6);
     gl.bindBuffer(gl.ARRAY_BUFFER,ppP);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(P2),gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,ppU);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(U2),gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,dbC);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(C2),gl.DYNAMIC_DRAW)}
-   gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null)};
+   gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);gl.bindVertexArray(null)};
   if(!post){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);scene(VP,e,1,-1e9,exposure*(1-.55*FX.dim),false,cv.width,cv.height);return}
   // 1) riflesso: la scena specchiata sotto il piano del pavimento
   gl.bindFramebuffer(gl.FRAMEBUFFER,RT.r.f);gl.viewport(0,0,RT.r.w,RT.r.h);scene(VPm,em,-1,refY+.02,1,false,RT.r.w,RT.r.h);
@@ -5116,7 +5158,8 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
   gl.bindTexture(gl.TEXTURE_2D,RT.a.t);quadPass(PQ.r,RT.y,u=>{gl.uniform1i(u.uT,0);gl.uniform2f(u.uSP,sp?sp[0]:.5,sp?sp[1]:2);gl.uniform1f(u.uI,ri);gl.uniform3f(u.uC,1.1,.62,.3)});
   // 4) composizione finale
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,RT.y.t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,RT.a.t);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,RT.s.t);
-  quadPass(PQ.c,null,u=>{gl.uniform1i(u.uS,0);gl.uniform1i(u.uB,1);gl.uniform1i(u.uR,2);gl.uniform1f(u.uBl,.42);gl.uniform1f(u.uTime,T);gl.uniform2f(u.uRes,w,h)});
+  quadPass(PQ.c,RT.l,u=>{gl.uniform1i(u.uS,0);gl.uniform1i(u.uB,1);gl.uniform1i(u.uR,2);gl.uniform1f(u.uBl,.4);gl.uniform1f(u.uTime,T);gl.uniform2f(u.uRes,w,h)});
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,RT.l.t);quadPass(PQ.f,null,u=>{gl.uniform1i(u.uT,0);gl.uniform2f(u.uPx,1/w,1/h)});
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(null)};
  // ---------- ciclo ----------
  const frame=now=>{if(!alive)return;root._fc=(root._fc||0)+1;const raw=(now-last)/1000,dt=Math.min(root._dtMax||.05,raw);last=now;T+=dt;
