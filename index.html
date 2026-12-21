@@ -5428,11 +5428,11 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
  joy.addEventListener('pointermove',jm);const jend=e=>{if(e.pointerId!==jid)return;jid=null;joyV=[0,0];knob.style.transform=''};joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
  cv.addEventListener('wheel',e=>{e.preventDefault();if(lock)return;glide=null;tour=null;const f=-e.deltaY*.01;const[cx,cz]=collide(cam.x+Math.sin(cam.yaw)*f,cam.z+Math.cos(cam.yaw)*f);cam.x=cx;cam.z=cz},{passive:false});
  root.tabIndex=0;const kd=e=>{if(lock)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys.add(k);glide=null;tour=null}},ku=e=>keys.delete(e.key.toLowerCase());root.addEventListener('keydown',kd);root.addEventListener('keyup',ku);
- const normalFt=()=>{S0.ft.innerHTML=`<button type="button" data-k="back">Ingresso</button><button type="button" data-k="tour" class="pri" aria-pressed="false">Visita guidata</button><button type="button" data-k="in">Nel tempio</button>`};
+ const normalFt=()=>{S0.ft.innerHTML=`<button type="button" data-k="foto">Le scene</button><button type="button" data-k="tour" class="pri" aria-pressed="false">Visita guidata</button><button type="button" data-k="in">Nel tempio</button>`};
  if(CE)S0.ft.innerHTML=`<button type="button" data-k="skip">Salta la cerimonia</button>`;else normalFt();
  S0.ft.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(k==='skip'){showClose();return}card.hidden=true;hint.classList.add('off');
   if(k==='tour'){if(tour){tour=null;glide=null;b.setAttribute('aria-pressed','false');return}tour={i:-1,hold:0};b.setAttribute('aria-pressed','true');tourStep()}
-  else if(k==='back'){tour=null;goPath(0,-4,0,.06,null,9)}else if(k==='in'){tour=null;goPath(0,zi0+3,0,.12,null,7)}});
+  else if(k==='foto'){showClose();olyShowPhoto()}else if(k==='back'){tour=null;goPath(0,-4,0,.06,null,9)}else if(k==='in'){tour=null;goPath(0,zi0+3,0,.12,null,7)}});
  const ro=new ResizeObserver(()=>resize());ro.observe(root);
  // ---------- cerimonie del regime ----------
  const sleep=ms=>new Promise(res=>setTimeout(res,ms));const glideP=(x,z,yaw,p,sp)=>new Promise(res=>goPath(x,z,yaw,p,res,sp));
@@ -5484,7 +5484,7 @@ function olyShow3D(cfg={}){OLYCUT=cfg.cut||0;let D=null;try{D=olyData()}finally{
  let prevTop=null;try{prevTop=localStorage.getItem('ec-oly-top')}catch(e){}const save=()=>{try{localStorage.setItem('ec-oly-top',D.top)}catch(e){}};
  if(prevTop&&prevTop!==D.top){setTimeout(()=>{if(!alive)return;say2(`Un nuovo sovrano: ${tm.name} conquista l'Olimpo`,4200);goPath(0,poolZ0-3,0,.36,()=>{giantB.em=1.4;giantB.fade=1;sfx('fanfare');say2(`Il colosso di ${tm.name} è stato innalzato`,3600);save()},8)},1300)}
  else{save();setTimeout(()=>{if(alive)say2(`${eraOrd(ERA.i)} Era · ${eraName(ERA)} · ${olyLen(ERA.len)}`,3600)},900)}}}
-SHOWFN.olimpo=()=>{if(olyGLok()){try{return olyShow3D()}catch(e){console.error(e);showClose()}}return olyShow2D()};
+SHOWFN.olimpo=()=>{if(olyGLok()){try{return olyShowPhoto()}catch(e){console.error(e);showClose()}try{return olyShow3D()}catch(e){console.error(e);showClose()}}return olyShow2D()};
 /* lampo dorato tra un atto e l'altro della cerimonia */
 function olyFlash(on,ms){let f=document.querySelector('.o3-flash');if(!f){if(!on)return;f=document.createElement('div');f.className='o3-flash';f.style.opacity='0';document.body.appendChild(f);void f.offsetWidth}
  f.style.transition=`opacity ${ms}ms ease`;f.style.opacity=on?'1':'0';if(!on)setTimeout(()=>{if(f.style.opacity==='0')f.remove()},ms+80)}
@@ -5502,6 +5502,143 @@ function regimeShow(n,after0){const R=olyRegime(n);if(!R||!S.teams[R.to]){if(aft
 SHOWFN.regime=()=>{const ts=doneTours();if(!ts.length)return say('Serve almeno un torneo concluso.');regimeShow(ts[ts.length-1].n)};
 SHOWS.splice(1,0,['regime','Le Ere',"la cronaca dell'Olimpo",'<path d="M3 18h18l-2-10-4 4-3-7-3 7-4-4z"/><path d="M4 21h16"/>']);
 window.__olyR={olyRegime,olyShow3D,regimeShow,doneTours,olyEras,tName:id=>tName(id),teams:()=>S.teams,pcm:async k=>{const prev=AC,sn=STU.prefs.snd;STU.prefs.snd=true;const sr=44100,oc=new OfflineAudioContext(2,sr*(k==='rise'?50:k==='fall'?17:30),sr);AC=oc;olyAnthem(k);AC=prev;STU.prefs.snd=sn;const b=await oc.startRendering(),L=b.getChannelData(0),R=b.getChannelData(1),n=L.length,u=new Uint8Array(n*4);for(let i=0;i<n;i++){for(const[j,d]of[[0,L],[2,R]]){const v=Math.max(-1,Math.min(1,d[i]))*32767|0;u[i*4+j]=v&255;u[i*4+j+1]=(v>>8)&255}}let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)},anthem:async k=>{const prev=AC,sn=STU.prefs.snd;STU.prefs.snd=true;const oc=new OfflineAudioContext(2,44100*52,44100);AC=oc;const a=olyAnthem(k);AC=prev;STU.prefs.snd=sn;const b=await oc.startRendering(),d=b.getChannelData(0),out=[];for(let s=0;s<52;s++){let pk=0,ss=0;for(let i=s*44100;i<(s+1)*44100;i++){const v=Math.abs(d[i]);if(v>pk)pk=v;ss+=v*v}out.push([+pk.toFixed(2),+Math.sqrt(ss/44100).toFixed(3)])}return{len:a.len,out}}};
+/* ===== v10 — l'Olimpo fotografico =====
+   Le scene sono immagini alla qualità della foto di riferimento (create a partire dal 3D dell'Olimpo),
+   rese vive: profondità che si sposta col dito e col telefono, fiamme vere, nuvole che scorrono,
+   riflessi che tremano sul marmo e sull'acqua, stendardi mossi dall'aria, cascate, pulviscolo nella luce.
+   Si passa da un luogo all'altro con passaggi da film; il 3D resta per esplorare liberamente. */
+const OLY_PHD='img/oly/ph/';
+const OLY_PHS={
+ ingresso:{t:"La Via degli Immortali",ar:1213/1296,x0:.57,sun:[.083,.45,1],
+  fire:[[.036,.578,.034,1],[.318,.612,.024,.9],[.997,.582,.036,1]],
+  spots:[{k:'st',pid:'243580',r:[.7,.25,.9,.73],at:[.79,.45]},{k:'veil',r:[.27,.41,.42,.68],at:[.345,.5]},{k:'go',to:'pronao',r:[.46,.38,.57,.63],at:[.515,.53],lab:'Entra nel tempio'}]},
+ pronao:{t:'La soglia del tempio',ar:1024/1536,team:'venezia',fire:[[.356,.542,.012,.7],[.645,.542,.012,.7]],
+  spots:[{k:'go',to:'cella',r:[.3,.42,.7,.72],at:[.5,.5],lab:'Entra nella cella'}],back:'ingresso'},
+ cella:{t:'La cella',ar:1024/1536,team:'venezia',fire:[[.316,.466,.014,.8],[.685,.466,.014,.8]],shaft:[.1,.24],
+  spots:[{k:'go',to:'colosso',r:[.33,.32,.67,.6],at:[.5,.44],lab:'Avvicinati al colosso'},{k:'fa',r:[0,.3,.08,.5],at:[.04,.4]},{k:'fa',r:[.92,.3,1,.5],at:[.965,.4]}],back:'pronao'},
+ colosso:{t:'Il colosso',ar:1024/1536,team:'venezia',water:1,fire:[[.116,.552,.022,1],[.884,.552,.022,1]],
+  spots:[{k:'gi',r:[.18,.28,.95,.8],at:[.55,.45]}],back:'cella'},
+ st_openda:{t:'',ar:1145/1374,fall:1,pid:'243580',spots:[{k:'st',pid:'243580',r:[.12,0,.75,.9],at:[.42,.42]}],back:'ingresso'},
+ st_henry:{t:'',ar:1145/1374,fall:1,pid:'I1625',spots:[{k:'st',pid:'I1625',r:[.12,0,.75,.9],at:[.45,.42]}],back:'ingresso'}};
+const OLY_PH_ST={'243580':'st_openda','I1625':'st_henry'};
+const OLY_PHVS=`#version 300 es
+layout(location=0) in vec2 aS;out vec2 vS;void main(){vS=vec2(aS.x*.5+.5,.5-aS.y*.5);gl_Position=vec4(aS,0.,1.);}`;
+const OLY_PFS2=`#version 300 es
+precision highp float;in vec2 vS;uniform sampler2D uI,uA;uniform vec2 uRes,uPan,uPar,uSun;uniform float uIAR,uT,uZoom,uFade,uSunI,uFall,uWater,uHasA,uMot;uniform vec4 uF[6];uniform int uNF;out vec4 o;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n2(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
+vec3 two(vec2 q,vec2 d,float T,float t){float a=fract(t/T),b=fract(t/T+.5);return mix(texture(uI,q-d*a).rgb,texture(uI,q-d*b).rgb,abs(a*2.-1.));}
+void main(){float sar=uRes.x/uRes.y;vec2 uv=vec2(uPan.x+(vS.x-.5)*sar/uIAR/uZoom,uPan.y+(vS.y-.5)/uZoom);float t=uT*uMot;
+ vec2 p=uv;if(uHasA>.5){for(int i=0;i<4;i++){float nn=texture(uA,p).a;p=uv-uPar*(nn-.3);}}
+ vec4 A=uHasA>.5?texture(uA,p):vec4(0.);vec2 q=p;
+ // stoffe mosse dall'aria
+ float cl=A.b*(1.-uFall);q.x+=cl*(sin(p.y*92.-t*1.7+p.x*31.)*.0014+sin(p.y*37.-t*1.1)*.001);
+ // marmo lucido e acqua: i riflessi tremano
+ float fg=A.g;float wt=smoothstep(.8,.95,fg);vec2 rip=vec2((n2(p*vec2(30.,90.)+t*vec2(.2,.6))-.5)*.001,(n2(p*vec2(16.,130.)-t*vec2(.1,.8))-.5)*.0026)*fg;
+ rip+=vec2((fb(p*vec2(9.,26.)+t*vec2(.05,.35))-.5)*.006,(fb(p*vec2(6.,40.)-t*.4)-.5)*.012)*wt*uWater;q+=rip;
+ vec3 c;
+ float sky=A.r;
+ if(sky>.01){vec2 w=vec2(fb(q*5.+t*.015),fb(q*5.+7.3-t*.012))-.5;vec3 cs=two(q+w*.004*sky,vec2(.006,0.),22.,t);c=mix(texture(uI,q).rgb,cs,sky);}
+ else c=texture(uI,q).rgb;
+ // cascate: l'acqua scende
+ float fl=A.b*uFall;if(fl>.01)c=mix(c,two(q,vec2(0.,-.03),1.6,t)*1.04,fl);
+ // fiamme vive sopra quelle dipinte, e il loro bagliore che pulsa
+ for(int i=0;i<6;i++){if(i>=uNF)break;vec4 f=uF[i];vec2 d=vec2((p.x-f.x)*uIAR,p.y-f.y)/f.z;float up=-d.y;
+  if(up>-.35&&up<3.&&abs(d.x)<1.4){float nn=fb(vec2(d.x*2.1+f.x*40.,up*1.5-t*3.6));float nb=n2(vec2(d.x*5.,up*3.-t*7.));
+   float w=(.46-.14*up)*(1.+.6*(nn-.5));float x2=abs(d.x+(nn-.5)*.45*up);float sh=smoothstep(w,w*.3,x2)*smoothstep(-.3,.12,up)*smoothstep(2.5,.4,up+(nn-.5)*1.3+nb*.3);
+   vec3 fc=mix(vec3(1.,.32,.04),vec3(1.,.9,.55),smoothstep(.15,.9,sh)*smoothstep(1.6,.1,up));c=1.-(1.-c)*(1.-fc*sh*f.w*.95);}
+  float fk=.82+.18*sin(t*13.+f.x*50.)*sin(t*7.3+f.y*30.)+.06*sin(t*31.);c+=vec3(1.,.5,.18)*f.w*.1*fk/(1.+dot(d,d)*.12);}
+ // il sole: raggi lenti e bagliore che respira
+ if(uSunI>0.){vec2 sd=(p-uSun)*vec2(uIAR,1.);float r=length(sd);float an=atan(sd.y,sd.x);float ray=n2(vec2(an*16.,t*.12))*n2(vec2(an*6.-t*.04,2.));
+  c+=vec3(1.,.7,.38)*uSunI*(pow(max(0.,1.-r*1.25),3.)*(.25+.75*ray)*.16+exp(-r*10.)*.1*(1.+.08*sin(t*.6)));}
+ // scintille sul marmo lucido nei punti più chiari
+ float L=lu(c);if(fg>.2){vec2 g=floor(p*vec2(520.,780.));float s=h(g+floor(t*4.));c+=vec3(1.,.9,.7)*step(.9985,s)*smoothstep(.62,.9,L)*fg*.9;}
+ // pulviscolo nella luce
+ for(int k=0;k<3;k++){float sc=14.+float(k)*8.;vec2 g=vS*vec2(sar,1.)*sc+vec2(t*.02*float(k+1),-t*.05*float(k+1));vec2 id=floor(g),fr=fract(g)-.5;float r=h(id+float(k)*7.1);
+  if(r>.84){vec2 off=vec2(h(id+3.1),h(id+5.7))-.5;float dd=length(fr-off*.7);float tw=.5+.5*sin(t*(1.+r*3.)+r*20.);c+=vec3(1.,.85,.6)*smoothstep(.07,0.,dd)*tw*.3*smoothstep(.35,.85,L);}}
+ vec2 v=vS-.5;c*=1.-.28*pow(length(v*vec2(1.,1.2))*1.35,2.4);c+=(h(vS*uRes+fract(uT)*91.)-.5)*.012;
+ c=mix(c,vec3(.06,.04,.02),uFade);o=vec4(c,1.);}`;
+function olyPhotoAvail(D){if(!D||!olyGLok())return false;const st=Object.keys(OLY_PHS);return st.length>0}
+function olyShowPhoto(cfg={}){if(!document.getElementById('olyph-css')){const st=document.createElement('style');st.id='olyph-css';st.textContent=`.olyph{background:#0b0704}.olyph::after{display:none}.ph-dots{position:absolute;inset:0;pointer-events:none;z-index:2}.ph-dots i{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;pointer-events:auto;cursor:pointer;transition:opacity .4s}.ph-dots i::before,.ph-dots i::after{content:"";position:absolute;inset:11px;border-radius:50%;background:radial-gradient(circle,#fff6d6 0,#f1c96a 45%,#b98a2e 100%);box-shadow:0 0 10px #f3c86aaa}.ph-dots i::after{inset:3px;background:none;border:1.5px solid #f3d27acc;box-shadow:none;animation:phdot 2.2s ease-out infinite}@keyframes phdot{0%{transform:scale(.55);opacity:1}100%{transform:scale(1.35);opacity:0}}@media (prefers-reduced-motion:reduce){.ph-dots i::after{animation:none}}`;document.head.appendChild(st)}let D=null;try{D=olyData()}catch(e){console.error(e)}if(!D){return olyShow3D(cfg)}
+ const tm=S.teams[D.top],B=brandOf(tm.club),team=B.m||'',still=RM||STU.prefs.fx==='off';
+ const ERAS=olyEras(),ERA=ERAS[ERAS.length-1]||{i:1,id:D.top,from:1,to:1,len:1,rep:1};
+ // stazioni disponibili: ingresso; scene interne se sono quelle della squadra al comando; una statua per ogni Pallon d'Or con la sua foto
+ const ST={};for(const[k,v]of Object.entries(OLY_PHS)){if(v.team&&v.team!==team)continue;if(v.pid)continue;ST[k]=Object.assign({k},v)}
+ const seen=new Set(),statues=[];D.mvps.slice().reverse().forEach(m=>{if(seen.has(m.pid))return;seen.add(m.pid);const own=STU.url.get('statue:'+m.pid);const key=OLY_PH_ST[m.pid];
+  if(!own&&key&&OLY_PHS[key]){ST[key]=Object.assign({k:key},OLY_PHS[key]);statues.push({key,m})}else if(own){const k2='su_'+m.pid;ST[k2]={k:k2,t:'',ar:.8,own,pid:m.pid,spots:[{k:'st',pid:m.pid,r:[.1,0,.9,.95],at:[.5,.45]}],back:'ingresso'};statues.push({key:k2,m})}});
+ const inner=!!ST.pronao;
+ const S0=showOpen('Olimpo',"La Via degli Immortali",true);
+ S0.body.innerHTML=`<div class="oly3 olyph"><canvas role="img" aria-label="Olimpo: scene animate del viale, del tempio e delle statue dei Pallon d'Or"></canvas><div class="ph-dots" aria-hidden="true"></div><div class="o2-cap" aria-live="polite"></div><div class="o2-hint">Trascina per guardarti intorno · tocca i punti d'oro</div><div class="o2-card" hidden></div><div class="o3-title" aria-live="polite"><small></small><b></b><span></span></div></div>`;
+ const root=S0.body.querySelector('.oly3'),cv=root.querySelector('canvas'),card=root.querySelector('.o2-card'),hint=root.querySelector('.o2-hint'),capEl=root.querySelector('.o2-cap'),dotsEl=root.querySelector('.ph-dots');
+ const gl=cv.getContext('webgl2',{antialias:false,alpha:false,premultipliedAlpha:false});if(!gl){showClose();return olyShow3D(cfg)}
+ let P;try{P=olyProg(gl,OLY_PHVS,OLY_PFS2)}catch(e){console.error(e);showClose();return olyShow3D(cfg)}
+ const vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
+ const texOf=(im,lin)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,lin?gl.NONE:gl.BROWSER_DEFAULT_WEBGL);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,4);return t};
+ const black=(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));return t})();
+ const load=st=>{if(st._p)return st._p;const im=getImg(st.own||OLY_PHD+st.k+'.webp'),ax=st.own?null:getImg(OLY_PHD+st.k+'_a.png');
+  const w=i=>new Promise(r=>{if(!i)return r(null);if(i.complete&&i.naturalWidth)return r(i);i.addEventListener('load',()=>r(i),{once:true});i.addEventListener('error',()=>r(null),{once:true})});
+  st._p=Promise.all([w(im),w(ax)]).then(([a,b])=>{if(!a)return null;st.tI=texOf(a,false);st.tA=b?texOf(b,true):null;if(st.own)st.ar=a.naturalWidth/a.naturalHeight;return st});return st._p};
+ // ---------- stato della vista ----------
+ let cur=null,pan=[.5,.5],zoom=1,fade=1,T=0,last=performance.now(),alive=true,W=1,H=1,DPR=1,anim=null,par=[0,0],gyro=[0,0],drag=null,vel=0;
+ const resize=()=>{const r=root.getBoundingClientRect();W=Math.max(200,r.width);H=Math.max(300,r.height);DPR=Math.min(2,devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)};
+ const zMin=()=>cur?Math.max(1,(W/H)/cur.ar):1;
+ const clampPan=()=>{if(!cur)return;const z=Math.max(zoom,zMin());const hw=(W/H)/cur.ar/z/2,hh=.5/z;pan[0]=hw>=.5?.5:Math.max(hw,Math.min(1-hw,pan[0]));pan[1]=hh>=.5?.5:Math.max(hh,Math.min(1-hh,pan[1]))};
+ const toScreen=(u,v)=>{const z=Math.max(zoom,zMin());return[((u-pan[0])*cur.ar*z/(W/H)+.5)*W,((v-pan[1])*z+.5)*H]};
+ const toImg=(x,y)=>{const z=Math.max(zoom,zMin());return[pan[0]+(x/W-.5)*(W/H)/cur.ar/z,pan[1]+(y/H-.5)/z]};
+ const ease=k=>k*k*(3-2*k);
+ const tween=(o,ms)=>new Promise(res=>{const s={pan:pan.slice(),zoom,fade},t0=performance.now();anim={step:now=>{const k=Math.min(1,(now-t0)/ms),e=ease(k);if(o.pan){pan[0]=s.pan[0]+(o.pan[0]-s.pan[0])*e;pan[1]=s.pan[1]+(o.pan[1]-s.pan[1])*e}if(o.zoom!=null)zoom=s.zoom+(o.zoom-s.zoom)*e;if(o.fade!=null)fade=s.fade+(o.fade-s.fade)*e;if(k>=1){anim=null;res()}}}});
+ const say=(txt,ms=3200)=>{capEl.textContent=txt;applyTexts(capEl);capEl.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>capEl.classList.remove('on'),ms)};
+ const capOf=st=>st.pid?(()=>{const m=D.mvps.filter(x=>x.pid===st.pid).slice(-1)[0];return m?`Pallon d'Or · Torneo ${ROM(m.n)} · ${pName(m.pid)}`:''})():st.k==='ingresso'?st.t:`${st.t} di ${tm.name}`;
+ const dots=()=>{dotsEl.innerHTML=(cur.spots||[]).map((s,i)=>`<i data-i="${i}"></i>`).join('')};
+ const go=async(key,focus)=>{const st=ST[key];if(!st||anim)return;card.hidden=true;hint.classList.add('off');sfx('whoosh');
+  const ld=load(st);if(cur){const f=focus||[pan[0],pan[1]];await tween({pan:f,zoom:Math.max(zoom,zMin())*1.45,fade:1},620)}
+  const ok=await ld;if(!ok||!alive){fade=0;return}cur=st;dots();zoom=zMin()*1.12;pan=[st.x0||.5,st.y0||.5];clampPan();fade=1;
+  say(capOf(st));await tween({zoom:zMin(),fade:0},900);clampPan()};
+ // ---------- schede ----------
+ const statRow=(v,l)=>`<span><b>${v}</b>${l}</span>`;const open=html=>{card.innerHTML=html+'<button type="button" class="o2-x" data-oc="close" aria-label="Chiudi">✕</button>';card.hidden=false;applyTexts(card)};
+ const hit=s=>{snd('tap');if(s.k==='go')return go(s.to,s.at);
+  if(s.k==='st'){const m=D.mvps.filter(x=>x.pid===s.pid).slice(-1)[0];if(!m)return;const st=m.st,near=statues.find(q=>q.m.pid===s.pid);
+   return open(`<div class="o2-h">${face(m.pid,44)}<div><small>Pallon d'Or · Torneo ${ROM(m.n)}</small><b>${esc(pName(m.pid))}</b><span>${m.team?crestTeam(m.team,16)+' '+esc(tName(m.team)):''}</span></div></div><div class="o2-s">${statRow(m.pl,'partite')}${statRow(st.g,'gol')}${statRow(st.a,'assist')}${statRow(st.mvp,'punti MVP')}${statRow(m.m1,'volte migliore')}</div><div class="o2-b">${near&&cur.k!==near.key?`<button type="button" class="pri" data-oc="go" data-to="${near.key}">Guarda la statua</button>`:''}<button type="button" data-oc="pl" data-pid="${esc(m.pid)}">Scheda giocatore</button><button type="button" data-oc="ph" data-pid="${esc(m.pid)}">Cambia statua</button></div>`)}
+  if(s.k==='veil')return open(`<div class="o2-h"><div><small>Torneo ${ROM(D.next)}</small><b>Il prossimo immortale</b><span>Sotto il velo sorgerà la statua del prossimo Pallon d'Or.</span></div></div>`);
+  if(s.k==='fa')return open(`<div class="o2-h">${crestTeam(D.top,44)}<div><small>I fasti del tempio</small><b>${esc(tm.name)}</b><span>La storia della squadra incisa nel marmo</span></div></div><div class="o2-l">${D.ts.filter(x=>x.placements.includes(D.top)).map(x=>`<div><i>T ${ROM(x.n)}</i><span class="nm">${x.placements.indexOf(D.top)===0?'Campione':(x.placements.indexOf(D.top)+1)+'° posto'}</span></div>`).join('')}</div>`);
+  if(s.k==='gi')return open(`<div class="o2-h">${crestTeam(D.top,44)}<div><small>${esc(eraOrd(ERA.i))} Era · prima nel ranking di sempre</small><b>${esc(tm.name)}</b><span>${esc(B.motto||B.nick||'')}</span></div></div><div class="o2-s">${statRow(D.pts,'punti lega')}${statRow(D.titles,D.titles===1?'titolo':'titoli')}${statRow(D.ts.filter(x=>x.placements.includes(D.top)).length,'tornei')}</div><div class="o2-l">${D.rank.slice(0,5).map((id,i)=>`<div><i>${ROM(i+1)}</i>${crestTeam(id,18)}<span class="nm">${esc(tName(id))}</span><b>${D.P[id][D.K]}</b></div>`).join('')}</div><div class="o2-b"><button type="button" data-oc="team">Hub della squadra</button></div>`)};
+ card.addEventListener('click',e=>{const b=e.target.closest('[data-oc]');if(!b)return;const k=b.dataset.oc;if(k==='close'){card.hidden=true;return}
+  if(k==='go'){go(b.dataset.to);return}if(k==='pl'){showClose();ACT.player({pid:b.dataset.pid});return}if(k==='team'){showClose();ACT.team({id:D.top});return}
+  if(k==='ph'){const r=b.getBoundingClientRect();openPhoto('statue:'+b.dataset.pid,r.left,r.top)}});
+ // ---------- comandi ----------
+ const nextStatue=()=>{if(!statues.length)return say('Nessuna statua ancora');const i=statues.findIndex(q=>q.key===cur.k);go(statues[(i+1)%statues.length].key)};
+ const ft=()=>{S0.ft.innerHTML=`<button type="button" data-k="via">Il viale</button><button type="button" data-k="sta">Le statue</button><button type="button" data-k="in" class="pri">Nel tempio</button><button type="button" data-k="3d">Esplora in 3D</button>`};ft();
+ S0.ft.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;card.hidden=true;
+  if(k==='via')go('ingresso');else if(k==='sta')nextStatue();else if(k==='in'){if(inner)go(cur&&(cur.k==='pronao'||cur.k==='cella')?(cur.k==='pronao'?'cella':'colosso'):'pronao');else{showClose();olyShow3D()}}
+  else if(k==='3d'){showClose();olyShow3D()}});
+ // ---------- tocchi e trascinamento ----------
+ cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,m:0,id:e.pointerId,t:performance.now()};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+ cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||!cur||anim)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.m+=Math.abs(dx)+Math.abs(dy);
+  if(drag.m>6){hint.classList.add('off');const z=Math.max(zoom,zMin());pan[0]-=dx/W*(W/H)/cur.ar/z;pan[1]-=dy/H/z;vel=-dx/W*(W/H)/cur.ar/z;clampPan()}});
+ cv.addEventListener('pointerup',e=>{if(!drag)return;const m=drag.m;drag=null;if(m>8||!cur)return;const r=cv.getBoundingClientRect();const[u,v]=toImg(e.clientX-r.left,e.clientY-r.top);
+  const s=(cur.spots||[]).find(q=>u>=q.r[0]&&u<=q.r[2]&&v>=q.r[1]&&v<=q.r[3]);if(s)hit(s);else card.hidden=true});
+ dotsEl.addEventListener('click',e=>{const d=e.target.closest('i');if(!d||!cur)return;const s=cur.spots[+d.dataset.i];if(s)hit(s)});
+ const onOri=e=>{if(e.gamma==null)return;gyro[0]=Math.max(-1,Math.min(1,e.gamma/25));gyro[1]=Math.max(-1,Math.min(1,((e.beta||45)-45)/25))};addEventListener('deviceorientation',onOri);
+ // ---------- disegno ----------
+ const U=P.U;const frame=now=>{if(!alive)return;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;T+=dt;if(anim)anim.step(now);
+  if(!drag&&Math.abs(vel)>1e-5&&cur&&!anim){pan[0]+=vel;vel*=.9;clampPan()}
+  if(cur){gl.viewport(0,0,cv.width,cv.height);gl.useProgram(P.p);gl.bindVertexArray(vao);
+   const m=still?0:1;const tp=[Math.sin(T*.23)*.0035+gyro[0]*.006+(pan[0]-.5)*.016,Math.cos(T*.19)*.002+gyro[1]*.004];par[0]+=(tp[0]-par[0])*Math.min(1,dt*3);par[1]+=(tp[1]-par[1])*Math.min(1,dt*3);
+   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,cur.tI);gl.uniform1i(U.uI,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,cur.tA||black);gl.uniform1i(U.uA,1);
+   gl.uniform2f(U.uRes,cv.width,cv.height);gl.uniform2f(U.uPan,pan[0],pan[1]);gl.uniform2f(U.uPar,par[0]*m,par[1]*m);gl.uniform1f(U.uIAR,cur.ar);gl.uniform1f(U.uT,T);gl.uniform1f(U.uMot,m?1:0);gl.uniform1f(U.uZoom,Math.max(zoom,zMin()));gl.uniform1f(U.uFade,fade);
+   gl.uniform1f(U.uHasA,cur.tA?1:0);gl.uniform1f(U.uFall,cur.fall?1:0);gl.uniform1f(U.uWater,cur.water?1:0);const sn=cur.sun||[0,0,0];gl.uniform2f(U.uSun,sn[0],sn[1]);gl.uniform1f(U.uSunI,sn[2]||0);
+   const F=cur.fire||[];gl.uniform1i(U.uNF,still?0:F.length);gl.uniform4fv(U.uF,new Float32Array([...F.flat(),...Array(24-F.length*4).fill(0)]));gl.drawArrays(gl.TRIANGLES,0,3);
+   const ds=dotsEl.children;for(let i=0;i<ds.length;i++){const s=cur.spots[i];const[x,y]=toScreen(s.at[0],s.at[1]);const vis=fade<.3&&x>8&&x<W-8&&y>60&&y<H-60;ds[i].style.transform=`translate(${x}px,${y}px)`;ds[i].style.opacity=vis?'1':'0'}}
+  requestAnimationFrame(frame)};
+ const ro=new ResizeObserver(()=>{resize();clampPan()});ro.observe(root);resize();
+ showStop=()=>{alive=false;ro.disconnect();removeEventListener('deviceorientation',onOri);try{gl.getExtension('WEBGL_lose_context')&&gl.getExtension('WEBGL_lose_context').loseContext()}catch(_){}};
+ root._ph={go,ST,get cur(){return cur},setPan(x,y){pan[0]=x;if(y!=null)pan[1]=y;clampPan()},set zoom(v){zoom=v}};requestAnimationFrame(frame);
+ for(const k of Object.keys(ST))if(k!=='ingresso')setTimeout(()=>load(ST[k]),800);
+ go(cfg.at&&ST[cfg.at]?cfg.at:'ingresso');setTimeout(()=>hint.classList.add('off'),7000)}
 /* ===== le Ere dell'Olimpo: ogni prima nel ranking di sempre apre un'Era, il tempo si conta in Olimpiadi (una per torneo) ===== */
 const ERA_ORD=['Prima','Seconda','Terza','Quarta','Quinta','Sesta','Settima','Ottava','Nona','Decima','Undicesima','Dodicesima','Tredicesima','Quattordicesima','Quindicesima','Sedicesima','Diciassettesima','Diciottesima','Diciannovesima','Ventesima'];
 const eraOrd=i=>ERA_ORD[i-1]||(i+'ª');
