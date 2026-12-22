@@ -5905,9 +5905,9 @@ function olyPano(root,opt={}){
   let PN,PC;try{PN=prog(OLY_PNVS,OLY_PNFS);PC=prog(OLY_PNQV,OLY_PNCS)}catch(e){console.error(e);cv.remove();return null}
   const S={x:0,y:1.7,z:0,yaw:0,pitch:0,vx:0,vz:0,vyaw:0,joy:{x:0,y:0},ready:false,alive:true,J:null,nodes:[]};
   const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
-  const tex=(img,data,rep)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,data?gl.NONE:gl.BROWSER_DEFAULT_WEBGL);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  const tex=(img,data,rep,nomip)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,data?gl.NONE:gl.BROWSER_DEFAULT_WEBGL);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);if(data){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)}
-    else{gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,8)}
+    else if(nomip){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)}else{gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,8)}
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,rep?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t};
   const meshes={};const sphere=(gw,gh)=>{const k=gw+'x'+gh;if(meshes[k])return meshes[k];const n=(gw+1)*(gh+1);const L=new Float32Array(n*2),T=new Float32Array(n*2);let c=0;
     for(let j=0;j<=gh;j++)for(let i=0;i<=gw;i++){L[c*2]=(i/gw-.5)*2*Math.PI;L[c*2+1]=(.5-j/gh)*Math.PI;T[c*2]=Math.min(i,gw-1);T[c*2+1]=Math.min(j,gh-1);c++}
@@ -5918,35 +5918,51 @@ function olyPano(root,opt={}){
   const fb=[{},{}];const ensure=(o,w,h)=>{if(o.w===w&&o.h===h)return;if(o.f){gl.deleteFramebuffer(o.f);gl.deleteTexture(o.t);gl.deleteRenderbuffer(o.r)}o.w=w;o.h=h;o.t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,o.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     o.r=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,o.r);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);o.f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,o.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,o.t,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,o.r);gl.bindFramebuffer(gl.FRAMEBUFFER,null)};
-  // caricamento a flusso: in memoria solo i panorami vicini (un telefono non regge tutto il viale)
-  const base=opt.base||'';const KEEP=opt.cache||5;let busy=false;
-  const bmp=async(url,raw)=>{const r=await fetch(base+url);if(!r.ok)throw new Error(url+' '+r.status);const b=await r.blob();
-    if(self.createImageBitmap){try{return await createImageBitmap(b,raw?{colorSpaceConversion:'none',premultiplyAlpha:'none'}:{})}catch(_){}}
-    const u=URL.createObjectURL(b);try{return await loadImg(u)}finally{setTimeout(()=>URL.revokeObjectURL(u),2000)}};
+  // tutto pronto prima di entrare: scarico l'intero viale (con avanzamento), ogni punto ha subito profondità e una versione leggera;
+  // la versione nitida dei punti vicini viene ricavata dalla memoria (niente rete mentre si cammina)
+  const base=opt.base||'';const HI=opt.hi||3;let busy=false;
+  const dec=async(b,o)=>{if(self.createImageBitmap){try{return await createImageBitmap(b,o||{})}catch(_){}}
+    const u=URL.createObjectURL(b);try{const im=await loadImg(u);if(o&&o.resizeWidth){const c=document.createElement('canvas');c.width=o.resizeWidth;c.height=o.resizeHeight;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}return im}finally{setTimeout(()=>URL.revokeObjectURL(u),2000)}};
   const want=()=>{const px=S.x+S.vx*1.2,pz=S.z+S.vz*1.2;return S.nodes.map(n=>[Math.hypot(n.pos[0]-px,n.pos[1]-pz),n]).sort((a,b)=>a[0]-b[0]).map(a=>a[1])};
-  const pump=async()=>{if(busy||!S.alive||!S.nodes.length)return;const W=want();const n=W.slice(0,KEEP-1).find(q=>!q.tI&&!q.bad);if(!n)return;busy=true;
-    try{const [im,dp]=await Promise.all([bmp(n.img),bmp(n.dep,true)]);if(!S.alive)return;
-      const keep=new Set(W.slice(0,KEEP));S.nodes.forEach(q=>{if(q.tI&&!keep.has(q)&&q!==n){gl.deleteTexture(q.tI);gl.deleteTexture(q.tD);q.tI=q.tD=null}});
-      n.tD=tex(dp,true);n.tI=tex(im,false,true);try{im.close&&im.close();dp.close&&dp.close()}catch(_){}
-      if(!S.ready){S.ready=true;opt.onReady&&opt.onReady(S)}}
-    catch(e){console.warn('olyPano',n.k,e);n.bad=1;if(!S.ready&&S.nodes.every(q=>q.bad))opt.onFail&&opt.onFail(e)}finally{busy=false;setTimeout(pump,30)}};
+  const pump=async()=>{if(busy||!S.alive||!S.nodes.length)return;const W=want();const n=W.slice(0,HI).find(q=>!q.tI&&q.blob);if(!n)return;busy=true;
+    try{const im=await dec(n.blob);if(!S.alive)return;const keep=new Set(W.slice(0,HI+1));S.nodes.forEach(q=>{if(q.tI&&!keep.has(q)){gl.deleteTexture(q.tI);q.tI=null}});
+      n.tI=tex(im,false,true,true);try{im.close&&im.close()}catch(_){}}
+    catch(e){console.warn('olyPano',n.k,e)}finally{busy=false;setTimeout(pump,16)}};
   (async()=>{try{const J=await (await fetch(base+(opt.json||'world.json'))).json();S.J=J;if(opt.check&&!opt.check(J))throw new Error('mondo non adatto');
-    S.nodes=J.nodes.map(n=>Object.assign({},n,{tI:null,tD:null,m:sphere(n.gw,n.gh)}));
-    const st=J.start||{};S.x=st.x!=null?st.x:S.nodes[0].pos[0];S.z=st.z!=null?st.z:S.nodes[0].pos[1];S.y=J.h||1.7;S.yaw=st.yaw||0;S.pitch=st.pitch||0;S.H=J.h||1.7;pump()}catch(e){console.error('olyPano',e);opt.onFail&&opt.onFail(e)}})();
+    S.nodes=J.nodes.map(n=>Object.assign({},n,{tI:null,tL:null,tD:null,blob:null,m:sphere(n.gw,n.gh)}));
+    const st=J.start||{};S.x=st.x!=null?st.x:S.nodes[0].pos[0];S.z=st.z!=null?st.z:S.nodes[0].pos[1];S.y=J.h||1.7;S.yaw=st.yaw||0;S.pitch=st.pitch||0;
+    const tot=S.nodes.length*2;let done=0;const prog=()=>{done++;opt.onProgress&&opt.onProgress(done/tot)};
+    const get=async u=>{for(let k=0;k<3;k++){try{const r=await fetch(base+u);if(r.ok)return await r.blob()}catch(_){}await new Promise(r=>setTimeout(r,600))}throw new Error('manca '+u)};
+    // scarico tutto (4 alla volta), poi preparo profondità e versione leggera di ogni punto
+    const q=S.nodes.slice();await Promise.all([0,1,2,3].map(async()=>{while(q.length&&S.alive){const n=q.shift();
+      const [cb,db]=await Promise.all([get(n.img),get(n.dep)]);n.blob=cb;prog();
+      const dp=await dec(db,{colorSpaceConversion:'none',premultiplyAlpha:'none'});const lo=await dec(cb,{resizeWidth:1024,resizeHeight:512,resizeQuality:'high'});
+      if(!S.alive)return;n.tD=tex(dp,true);n.tL=tex(lo,false,true);try{dp.close&&dp.close();lo.close&&lo.close()}catch(_){}prog()}}));
+    if(!S.alive)return;
+    // i punti dove si parte, già nitidi
+    for(const n of want().slice(0,2)){const im=await dec(n.blob);n.tI=tex(im,false,true,true);try{im.close&&im.close()}catch(_){}}
+    S.ready=true;opt.onReady&&opt.onReady(S);pump()}catch(e){console.error('olyPano',e);opt.onFail&&opt.onFail(e)}})();
   S.pump=pump;S.loaded=()=>S.nodes.filter(n=>n.tI).map(n=>n.k);
   const per=(fy,a,n,f)=>{const t=1/Math.tan(fy/2);return [t/a,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]};
   const look=(e,c,u)=>{let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];let l=Math.hypot(...z);z=z.map(v=>v/l);let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(...x);x=x.map(v=>v/l);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1]};
   const mul=(a,b)=>{const r=new Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];r[i*4+j]=s}return r};
-  const pick=()=>{const L=S.nodes.filter(n=>n.tI);const d=L.map((n,i)=>[Math.hypot(n.pos[0]-S.x,n.pos[1]-S.z),i]).sort((a,b)=>a[0]-b[0]);const A=d[0],B=d[1]||d[0];const w=B===A?0:Math.min(.5,Math.max(0,(A[0]/(A[0]+B[0]))));const sm=Math.min(1,Math.max(0,(w-.3)/.2));return [L[A[1]],L[B[1]],.5*sm*sm*(3-2*sm)]};
+  // un solo punto alla volta (niente due immagini sovrapposte): si cambia punto solo quando l'altro è davvero più vicino,
+  // con una dissolvenza breve nel tempo; il secondo punto serve solo a riempire i buchi
+  const pick=()=>{const L=S.nodes.filter(n=>n.tL);const D=n=>Math.hypot(n.pos[0]-S.x,n.pos[1]-S.z);const d=L.slice().sort((a,b)=>D(a)-D(b));
+    const now=performance.now();if(!S.A||!L.includes(S.A)){S.A=d[0];S.P=null}
+    else if(d[0]!==S.A&&D(d[0])<D(S.A)-(opt.hyst||.25)){S.P=S.A;S.A=d[0];S.ft=now}
+    const fd=opt.fade||220;let f=S.P?Math.min(1,(now-S.ft)/fd):1;if(f>=1)S.P=null;
+    if(S.P){const t=f*f*(3-2*f);return [S.A,S.P,1-t]}
+    const B=d.find(n=>n!==S.A)||S.A;return [S.A,B,0]};
   const drawNode=(n,VP)=>{const u=PN.u;gl.useProgram(PN.p);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniform3f(u.uC,n.pos[0],(n.h||S.y),n.pos[1]);
-    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,n.tD);gl.uniform1i(u.uDep,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,n.tI);gl.uniform1i(u.uCol,1);gl.bindVertexArray(n.m.vao);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,n.tD);gl.uniform1i(u.uDep,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,n.tI||n.tL);gl.uniform1i(u.uCol,1);gl.bindVertexArray(n.m.vao);
     gl.uniform1f(u.uEdge,opt.edge||.3);gl.uniform1f(u.uFar,900.);gl.uniform1f(u.uCut,0.);gl.uniform1f(u.uA,.02);gl.depthMask(false);const fm=sphere(96,48);gl.bindVertexArray(fm.vao);gl.drawElements(gl.TRIANGLES,fm.n,gl.UNSIGNED_INT,0);gl.bindVertexArray(n.m.vao);gl.depthMask(true);
     gl.uniform1f(u.uFar,0.);gl.uniform1f(u.uCut,1.);gl.uniform1f(u.uA,1.);gl.drawElements(gl.TRIANGLES,n.m.n,gl.UNSIGNED_INT,0)};
   const resize=()=>{const dpr=Math.min(devicePixelRatio||1,opt.dpr||1.5);const w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}};
   const render=()=>{if(!S.ready)return;resize();const w=cv.width,h=cv.height;const fy=(opt.fov||70)*Math.PI/180;const P=per(fy,w/h,.1,2500);const cp=Math.cos(S.pitch);const e=[S.x,S.y,S.z];
     const V=look(e,[S.x+Math.sin(S.yaw)*cp,S.y+Math.sin(S.pitch),S.z+Math.cos(S.yaw)*cp*(opt.zfwd||-1)],[0,1,0]);const VP=mul(P,V);S.VP=VP;const [A,B,wb]=pick();S.cur=[A.k,B.k,wb];
     gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
-    const two=B!==A&&Math.hypot(A.pos[0]-S.x,A.pos[1]-S.z)>.25;for(const [k,n] of [[0,A],[1,B]]){if(k===1&&!two)break;ensure(fb[k],w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,fb[k].f);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawNode(n,VP)}
+    const two=B!==A;for(const [k,n] of [[0,A],[1,B]]){if(k===1&&!two)break;ensure(fb[k],w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,fb[k].f);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawNode(n,VP)}
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.useProgram(PC.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,fb[0].t);gl.uniform1i(PC.u.uA,0);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,two?fb[1].t:fb[0].t);gl.uniform1i(PC.u.uB,1);gl.uniform1f(PC.u.uW,wb);gl.bindVertexArray(qv);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.bindVertexArray(null)};
   const lim=()=>{const b=S.J&&S.J.bounds;if(b){S.x=Math.max(b[0],Math.min(b[1],S.x));S.z=Math.max(b[2],Math.min(b[3],S.z))}S.pitch=Math.max(-.7,Math.min(.7,S.pitch))};
@@ -5956,7 +5972,7 @@ function olyPano(root,opt={}){
   let drag=null;cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
   cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;const k=1.2/Math.max(1,cv.clientHeight);S.yaw-=dx*k;S.pitch+=dy*k;S.vyaw=0;lim()});
   const up=e=>{if(drag&&e.pointerId===drag.id)drag=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-  return {S,render,step,cv,set(x,z,yaw,pitch){S.x=x;S.z=z;if(yaw!=null)S.yaw=yaw;if(pitch!=null)S.pitch=pitch;lim()},stop(){S.alive=false;S.nodes.forEach(q=>{if(q.tI){gl.deleteTexture(q.tI);gl.deleteTexture(q.tD)}});cancelAnimationFrame(raf);try{gl.getExtension('WEBGL_lose_context').loseContext()}catch(_){}cv.remove()}};
+  return {S,render,step,cv,set(x,z,yaw,pitch){S.x=x;S.z=z;if(yaw!=null)S.yaw=yaw;if(pitch!=null)S.pitch=pitch;lim()},stop(){S.alive=false;S.nodes.forEach(q=>{[q.tI,q.tL,q.tD].forEach(t=>t&&gl.deleteTexture(t));q.blob=null});cancelAnimationFrame(raf);try{gl.getExtension('WEBGL_lose_context').loseContext()}catch(_){}cv.remove()}};
 }
 // ===== Olimpo: schermata "mondo a 360°" (panorami fotografici con profondità, si cammina liberamente) =====
 const OLY_WD_BASE='img/oly/w360/';
@@ -6006,7 +6022,7 @@ function olyShowWorld(cfg={}){
   if(S1.z<-34&&!tick.said){tick.said=1;say('Sei ai piedi del tempio · tocca la porta per entrare',4200)}};
  showStop=()=>{ended=true;cleanup()};
  (async()=>{const base=cfg.base||await olyWorldFind(D);if(!alive)return;if(!base)return fallback();
-  W=olyPano(root,{base,json:'world.json',fov:72,dpr:1.6,cut:.22,speed:2.6,onFail:fallback,onReady:()=>{ld.classList.add('off');say(`${eraOrd((olyEras().slice(-1)[0]||{i:1}).i)} Era · ${tm.name}`)}});
+  W=olyPano(root,{base,json:'world.json',fov:72,dpr:1.6,cut:.22,speed:2.6,onFail:fallback,onProgress:f=>{ld.innerHTML=`Sali all'Olimpo<br><b style="font-size:22px">${Math.round(f*100)}%</b>`},onReady:()=>{ld.classList.add('off');say(`${eraOrd((olyEras().slice(-1)[0]||{i:1}).i)} Era · ${tm.name}`)}});
   if(!W)return fallback();root.insertBefore(W.cv,root.firstChild);W.cv.addEventListener('pointerdown',()=>{hint.classList.add('off')});root._wd=W;tick();setTimeout(()=>hint.classList.add('off'),8000)})()}
 /* ===== le Ere dell'Olimpo: ogni prima nel ranking di sempre apre un'Era, il tempo si conta in Olimpiadi (una per torneo) ===== */
 const ERA_ORD=['Prima','Seconda','Terza','Quarta','Quinta','Sesta','Settima','Ottava','Nona','Decima','Undicesima','Dodicesima','Tredicesima','Quattordicesima','Quindicesima','Sedicesima','Diciassettesima','Diciottesima','Diciannovesima','Ventesima'];
